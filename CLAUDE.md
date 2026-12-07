@@ -17,3 +17,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 
 ## Son işlemler
 - 2026-12-08: Depo açıldı, ilk commit (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html). Issue #1–#4 açıldı.
+- 2026-12-08: PR #5 (#1 Android sarmalayıcı) incelendi, squash ile birleştirildi. İlk debug APK derlemesi başarılı (Actions run 47932409677, artefakt oyun-kutusu-debug). Geri tuşu: sayfanın çift geri mantığıyla uyumlu (ilk geri toast, ikinci geri çıkış).
