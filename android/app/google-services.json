@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "811334626269",
+    "firebase_url": "https://oyun-kutusu-sviapp-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "oyun-kutusu-sviapp",
+    "storage_bucket": "oyun-kutusu-sviapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:811334626269:android:9b426b24b8478f1b5a6434",
+        "android_client_info": {
+          "package_name": "com.sviapp.oyunkutusu"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDW9UPCxen1xkXQeUuCnIwBsB4oR91B3nI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
