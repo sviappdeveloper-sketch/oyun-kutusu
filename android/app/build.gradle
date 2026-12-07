@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+def webAssetsDir = layout.buildDirectory.dir('generated/webAssets')
+
+def copyWebAssets = tasks.register('copyWebAssets', Sync) {
+    from(rootProject.file('../public'))
+    into(webAssetsDir.map { it.dir('public') })
+}
+
+android {
+    namespace 'com.sviapp.oyunkutusu'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.sviapp.oyunkutusu'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += webAssetsDir
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn(copyWebAssets)
+}
