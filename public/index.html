@@ -145,6 +145,8 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 .picks button{border:2px solid var(--ink);border-radius:10px;padding:4px 14px;font-size:19px;background:var(--noise),color-mix(in srgb,var(--c,#d9a33a) 25%,var(--paper));box-shadow:2px 2px 0 var(--ink)}
 .picks button:active{transform:translate(2px,2px);box-shadow:none}
 .picks button:disabled{opacity:.5;cursor:default}
+.accf{display:grid;gap:10px;margin-top:12px;position:relative}
+.accf input{width:100%;font:inherit;font-size:19px;padding:6px 12px;border:0;border-bottom:2px solid var(--ink);background:transparent;color:var(--ink);min-height:44px}
 .rules{position:relative;display:grid;gap:8px;font-size:18px;line-height:1.35}
 .rules b{font:24px/1 "Caveat Brush",cursive;font-weight:400;color:var(--red)}
 </style>
@@ -156,6 +158,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="box paper"><h3>Hızlı seçimler</h3><div class="picks"><button data-q="new">Yeni eklenenler</button><button data-q="team">Takım oyunları</button><button data-q="talk">Sohbet oyunları</button><button data-q="short">10 dakikalıklar</button><button data-q="fav">♥ Favorilerim</button></div></div>
     <div class="box paper"><h3>Oyuncular</h3><p style="position:relative;margin-bottom:12px">Gizli rol oyunları ve düellolar bu isimleri kullanır.</p><div class="picks"><button data-m="players">Oyuncuları düzenle</button></div></div>
     <div class="box paper" id="adBox" hidden><h3>Reklamsız oyna</h3><p id="adInfo" style="position:relative;margin-bottom:12px">0/3</p><div class="picks"><button id="adBtn">3 reklam izle, 30 dakika reklamsız oyna</button></div></div>
+    <div class="box paper" id="accBox"><h3>Hesabım</h3><p id="accStatus" style="position:relative;margin-bottom:12px">Misafir</p><div class="picks"><button id="accGoogle" hidden>Google ile giriş</button><button id="accApple" hidden>Apple ile giriş</button><button id="accEmailToggle">E-posta ile giriş / kayıt</button><button id="accOut" hidden>Çıkış yap</button></div><div class="accf" id="accEmailForm" hidden><input id="accEmail" type="email" placeholder="E-posta" autocomplete="email" aria-label="E-posta"><input id="accPass" type="password" placeholder="Şifre" autocomplete="current-password" aria-label="Şifre"><div class="picks"><button id="accEmailIn" type="button">Giriş yap</button><button id="accEmailUp" type="button">Kayıt ol</button><button id="accReset" type="button">Şifremi unuttum</button></div></div></div>
     <div class="box paper"><h3>Nasıl oynanır?</h3><div class="rules"><div><b>1.</b> Oyuncuları ekleyin; isimler bu telefonda saklanır.</div><div><b>2.</b> Bir oyun seçin ve kuralları okuyun.</div><div><b>3.</b> Kartları sağa ya da sola kaydırın, gizli kartlara dokunarak çevirin.</div><div><b>4.</b> Telefonu elden ele dolaştırın; gizli rolleri başkası görmesin.</div></div></div>
   </div>
 </section>
@@ -334,7 +337,7 @@ const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 let players=[];
 try{players=JSON.parse(localStorage.getItem('ok-players')||'[]')}catch(e){}
-const save=()=>{try{localStorage.setItem('ok-players',JSON.stringify(players))}catch(e){}};
+const save=()=>{try{localStorage.setItem('ok-players',JSON.stringify(players))}catch(e){}if(window.okAccount)window.okAccount.push()};
 
 /* ---------- İÇERİK ---------- */
 const NEVER=["Ben hiç bir sınavda kopya çekmedim.","Ben hiç bir filmde ağlamadım.","Ben hiç yanlış kişiye mesaj atmadım.","Ben hiç otobüsü ya da uçağı kaçırmadım.","Ben hiç bir hediyeyi beğenmiş gibi yapmadım.","Ben hiç birinin doğum gününü unutmadım.","Ben hiç toplu taşımada uyuyakalıp durağımı kaçırmadım.","Ben hiç sahura kalkamayıp aç oruç tutmadım.","Ben hiç iftara bir dakika kala bir şey yemeye uzanmadım.","Ben hiç bayramda harçlığımı tek tek saymadım.","Ben hiç saçımı kendim kesmedim.","Ben hiç bir sırrı ağzımdan kaçırmadım.","Ben hiç kendi kendime konuşurken yakalanmadım.","Ben hiç yemek tarifini yarıda bırakıp sipariş vermedim.","Ben hiç bir mesajı görüp günlerce cevaplamadım.","Ben hiç misafir geldiğinde odamı yatağın altına toplamadım.","Ben hiç annemin sakladığı tatlıyı gizlice yemedim.","Ben hiç kardeşimin suçunu üstlenmedim.","Ben hiç namaz kılarken kaçıncı rekâtta olduğumu unutmadım.","Ben hiç teravihte uyuklamadım."];
@@ -479,7 +482,7 @@ const HEART='<svg viewBox="0 0 24 24"><path d="M12 20.5S3.5 15 3.5 9.2A4.6 4.6 0
 const ROT=[-.9,.7,-.5,.9,-.7,.4];
 const rail=$('#rail'),glist=$('#glist');let cur=0,list=GAMES.slice(),afterSheet=null;
 let favs=new Set();try{favs=new Set(JSON.parse(localStorage.getItem('ok-fav')||'[]'))}catch(e){}
-const saveFav=()=>{try{localStorage.setItem('ok-fav',JSON.stringify([...favs]))}catch(e){}};
+const saveFav=()=>{try{localStorage.setItem('ok-fav',JSON.stringify([...favs]))}catch(e){}if(window.okAccount)window.okAccount.push()};
 let view='card';try{view=localStorage.getItem('ok-view')||'card'}catch(e){}
 let base=null,baseTitle='Oyunlar',query='',favOnly=false;
 const minP=g=>{const m=g.p.match(/\d+/);return g.p.includes('takım')?4:m?+m[0]:1};
@@ -514,7 +517,7 @@ const ads=(()=>{
   }
   return{banner:on=>call('showBanner',!!on),finished:()=>call('gameFinished'),sync:()=>{read();render()}};
 })();
-function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(!$('#stage').classList.contains('on'))ads.banner(true);if(id==='more')ads.sync()}
+function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(!$('#stage').classList.contains('on'))ads.banner(true);if(id==='more'){ads.sync();if(window.okAccount)window.okAccount.onOpen()}}
 const favBtn=g=>`<button class="fav" data-fav="${g.id}" aria-pressed="${favs.has(g.id)}" aria-label="${g.t} favorilere ekle">${HEART}</button>`;
 function render(){
   const q=low(query.trim());
@@ -815,7 +818,9 @@ const RUN={
    setup()},
 };
 drawChips();
+window.okStore={getFavs:()=>[...favs],setFavs:a=>{favs=new Set(a);try{localStorage.setItem('ok-fav',JSON.stringify([...favs]))}catch(e){}render()},getPlayers:()=>players.slice(),setPlayers:a=>{players=a.slice(0,20);try{localStorage.setItem('ok-players',JSON.stringify(players))}catch(e){}drawChips()},toast};
 }
 </script>
+<script defer src="account.js"></script>
 </body>
 </html>
