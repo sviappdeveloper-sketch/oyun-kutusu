@@ -144,6 +144,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 .picks{display:flex;flex-wrap:wrap;gap:10px;position:relative}
 .picks button{border:2px solid var(--ink);border-radius:10px;padding:4px 14px;font-size:19px;background:var(--noise),color-mix(in srgb,var(--c,#d9a33a) 25%,var(--paper));box-shadow:2px 2px 0 var(--ink)}
 .picks button:active{transform:translate(2px,2px);box-shadow:none}
+.picks button:disabled{opacity:.5;cursor:default}
 .rules{position:relative;display:grid;gap:8px;font-size:18px;line-height:1.35}
 .rules b{font:24px/1 "Caveat Brush",cursive;font-weight:400;color:var(--red)}
 </style>
@@ -154,6 +155,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="box paper"><h3>Kaç kişisiniz?</h3><div class="picks" id="pickN"><button data-n="2">2 kişi</button><button data-n="4">3–4 kişi</button><button data-n="6">5 ve fazlası</button></div></div>
     <div class="box paper"><h3>Hızlı seçimler</h3><div class="picks"><button data-q="new">Yeni eklenenler</button><button data-q="team">Takım oyunları</button><button data-q="talk">Sohbet oyunları</button><button data-q="short">10 dakikalıklar</button><button data-q="fav">♥ Favorilerim</button></div></div>
     <div class="box paper"><h3>Oyuncular</h3><p style="position:relative;margin-bottom:12px">Gizli rol oyunları ve düellolar bu isimleri kullanır.</p><div class="picks"><button data-m="players">Oyuncuları düzenle</button></div></div>
+    <div class="box paper" id="adBox" hidden><h3>Reklamsız oyna</h3><p id="adInfo" style="position:relative;margin-bottom:12px">0/3</p><div class="picks"><button id="adBtn">3 reklam izle, 30 dakika reklamsız oyna</button></div></div>
     <div class="box paper"><h3>Nasıl oynanır?</h3><div class="rules"><div><b>1.</b> Oyuncuları ekleyin; isimler bu telefonda saklanır.</div><div><b>2.</b> Bir oyun seçin ve kuralları okuyun.</div><div><b>3.</b> Kartları sağa ya da sola kaydırın, gizli kartlara dokunarak çevirin.</div><div><b>4.</b> Telefonu elden ele dolaştırın; gizli rolleri başkası görmesin.</div></div></div>
   </div>
 </section>
@@ -418,7 +420,35 @@ const minP=g=>{const m=g.p.match(/\d+/);return g.p.includes('takım')?4:m?+m[0]:
 const maxP=g=>{const m=g.p.match(/[–-](\d+)/);return m?+m[1]:(g.p.includes('+')||g.p.includes('takım')?99:minP(g))};
 const low=t=>String(t).toLocaleLowerCase('tr');
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)};
-function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0)}
+/* ---------- REKLAM ---------- */
+const ads=(()=>{
+  const N=window.OyunKutusuNative,st={adFreeUntil:0,rewardCount:0},box=$('#adBox'),info=$('#adInfo'),btn=$('#adBtn');
+  const call=(fn,...a)=>{try{return N&&typeof N[fn]==='function'?N[fn](...a):undefined}catch(e){}};
+  const read=()=>{const raw=call('adStatus');if(!raw)return;try{const d=typeof raw==='string'?JSON.parse(raw):raw;if(typeof d.adFreeUntil==='number')st.adFreeUntil=d.adFreeUntil;if(typeof d.rewardCount==='number')st.rewardCount=d.rewardCount}catch(e){}};
+  const render=()=>{if(!box||box.hidden)return;const left=st.adFreeUntil-Date.now();if(left>0){const mins=Math.max(1,Math.ceil(left/60000));info.textContent=`Reklamsız: ${mins} dk kaldı`;btn.disabled=true}else{const c=Math.max(0,Math.min(3,st.rewardCount||0));info.textContent=`${c}/3`;btn.disabled=false}};
+  if(N&&typeof N.watchRewarded==='function'&&box){
+    box.hidden=false;read();render();
+    btn.addEventListener('click',()=>call('watchRewarded'));
+    setInterval(render,30000);
+    const prev=window.okNative;
+    window.okNative=(ev,data)=>{
+      if(prev)try{prev(ev,data)}catch(e){}
+      if(ev!=='ads')return;
+      let d=data;try{if(typeof d==='string')d=JSON.parse(d)}catch(e){return}
+      if(!d)return;
+      if(typeof d.adFreeUntil==='number')st.adFreeUntil=d.adFreeUntil;
+      if(typeof d.rewardCount==='number')st.rewardCount=d.rewardCount;
+      render();
+      if(d.type==='rewarded'){
+        if(d.adFreeActivated)toast('30 dakika reklamsız oyun başladı!');
+        else if(d.ok)toast(`Reklam tamamlandı (${st.rewardCount}/3)`);
+        else if(d.reason==='not_ready')toast('Reklam hazırlanıyor, birazdan tekrar dene');
+      }
+    };
+  }
+  return{banner:on=>call('showBanner',!!on),finished:()=>call('gameFinished'),sync:()=>{read();render()}};
+})();
+function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(!$('#stage').classList.contains('on'))ads.banner(true);if(id==='more')ads.sync()}
 const favBtn=g=>`<button class="fav" data-fav="${g.id}" aria-pressed="${favs.has(g.id)}" aria-label="${g.t} favorilere ekle">${HEART}</button>`;
 function render(){
   const q=low(query.trim());
@@ -485,10 +515,10 @@ $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');i
 /* ---------- SAHNE & KART DESTESİ ---------- */
 const B=$('#stB');let tick=null,swipeFn=null,G=null;
 const stop=()=>{clearInterval(tick);clearTimeout(tick);tick=null};
-function open(g){G=g;stop();const st=$('#stage');st.style.setProperty('--c',CAT[g.c][1]);$('#stC').textContent=CAT[g.c][0];$('#stT').textContent=g.t;st.classList.add('on');document.body.style.overflow='hidden';st.scrollTop=0;if(location.hash!=='#oyun')location.hash='oyun';
+function open(g){G=g;stop();ads.banner(false);const st=$('#stage');st.style.setProperty('--c',CAT[g.c][1]);$('#stC').textContent=CAT[g.c][0];$('#stT').textContent=g.t;st.classList.add('on');document.body.style.overflow='hidden';st.scrollTop=0;if(location.hash!=='#oyun')location.hash='oyun';
   card(`<div class="rule"><div class="mini">${emb(g,'r')}</div><h3>${g.t}</h3><p>${g.how}</p></div>`,{tag:'Nasıl oynanır',rl:'Başla',ll:'Başla',btns:`<button class="bg" data-k="start">Başla</button>`,swipe:()=>RUN[g.id](),keys:{start:()=>fly(1,()=>RUN[g.id]())}});
   $('#close').focus()}
-function close(){if(location.hash==='#oyun'){suppress=true;history.back()}stop();const hf=$('#hfull');if(hf){hf.classList.remove('on');hf.innerHTML=''}swipeFn=null;$('#stage').classList.remove('on');document.body.style.overflow=''}
+function close(){const wasOn=$('#stage').classList.contains('on');if(location.hash==='#oyun'){suppress=true;history.back()}stop();const hf=$('#hfull');if(hf){hf.classList.remove('on');hf.innerHTML=''}swipeFn=null;$('#stage').classList.remove('on');document.body.style.overflow='';if(wasOn){ads.banner(true);ads.finished()}}
 $('#close').addEventListener('click',()=>location.hash==='#oyun'?history.back():close());
 document.addEventListener('keydown',e=>{if(!$('#stage').classList.contains('on')){if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);return}if(e.key==='Escape')$('#close').click();if(swipeFn&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))fly(e.key==='ArrowRight'?1:-1,swipeFn)});
 let keyMap={};

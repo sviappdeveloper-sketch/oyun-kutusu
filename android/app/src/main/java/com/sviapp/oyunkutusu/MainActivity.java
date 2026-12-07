@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebChromeClient;
@@ -16,6 +17,10 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String ENTRY_URL = "file:///android_asset/public/index.html";
@@ -23,6 +28,7 @@ public class MainActivity extends Activity {
     private static final int EXIT_CHECK_DELAY_MS = 150;
 
     private WebView webView;
+    private AdManager adManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -30,9 +36,32 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        int kraftColor = Color.parseColor("#c9a26b");
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(kraftColor);
+
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#c9a26b"));
+        webView.setBackgroundColor(kraftColor);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        FrameLayout bannerContainer = new FrameLayout(this);
+        bannerContainer.setBackgroundColor(kraftColor);
+        bannerContainer.setVisibility(View.GONE);
+
+        root.addView(webView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(bannerContainer, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        adManager = new AdManager(
+                this,
+                bannerContainer,
+                getString(R.string.ad_banner),
+                getString(R.string.ad_interstitial),
+                getString(R.string.ad_rewarded),
+                json -> notifyWeb("ads", json));
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -65,19 +94,58 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(webView);
+        setContentView(root);
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {
             webView.loadUrl(ENTRY_URL);
         }
+
+        adManager.start();
     }
 
-    private static class OyunKutusuBridge {
+    private void notifyWeb(String event, String json) {
+        final String js = "window.okNative&&window.okNative("
+                + JSONObject.quote(event) + ","
+                + JSONObject.quote(json == null ? "{}" : json) + ")";
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private class OyunKutusuBridge {
         @JavascriptInterface
         public String platform() {
             return "android";
+        }
+
+        @JavascriptInterface
+        public void showBanner(boolean show) {
+            if (adManager != null) {
+                adManager.showBanner(show);
+            }
+        }
+
+        @JavascriptInterface
+        public void gameFinished() {
+            if (adManager != null) {
+                adManager.gameFinished();
+            }
+        }
+
+        @JavascriptInterface
+        public void watchRewarded() {
+            if (adManager != null) {
+                adManager.watchRewarded();
+            }
+        }
+
+        @JavascriptInterface
+        public String adStatus() {
+            return adManager != null ? adManager.getStatusJson() : "{\"adFreeUntil\":0,\"rewardCount\":0}";
         }
     }
 
@@ -92,6 +160,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (adManager != null) {
+            adManager.onPause();
+        }
         if (webView != null) {
             webView.onPause();
         }
@@ -103,11 +174,18 @@ public class MainActivity extends Activity {
         if (webView != null) {
             webView.onResume();
         }
+        if (adManager != null) {
+            adManager.onResume();
+        }
     }
 
     @Override
     protected void onDestroy() {
         mainHandler.removeCallbacksAndMessages(null);
+        if (adManager != null) {
+            adManager.onDestroy();
+            adManager = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
