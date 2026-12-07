@@ -19,3 +19,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: Depo açıldı, ilk commit (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html). Issue #1–#4 açıldı.
 - 2026-12-08: PR #5 (#1 Android sarmalayıcı) incelendi, squash ile birleştirildi. İlk debug APK derlemesi başarılı (Actions run 47932409677, artefakt oyun-kutusu-debug). Geri tuşu: sayfanın çift geri mantığıyla uyumlu (ilk geri toast, ikinci geri çıkış).
 - 2026-12-08: PR #6 (#2 reklam modülü, AdMob test kimlikleri) incelendi, birleştirildi. APK run 47934904411, artefakt 16109884685. Gerçek cihazda reklam kuralları sahip tarafından denenecek. Sıradaki: #3 iOS.
+- 2026-12-08: PR #7 (#3 iOS sarmalayıcı, özel şema oyunkutusu://, codemagic ios-simulator-debug) incelendi, birleştirildi. Henüz derlenmedi: Codemagic'e depo bağlanınca ilk simülatör derlemesi kontrol edilecek. Sıradaki: #4 giriş (Firebase projesi bekleniyor).
