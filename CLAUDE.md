@@ -9,6 +9,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - Paket adı / bundle id: com.sviapp.oyunkutusu
 - Giriş: Google, e-posta, Apple, misafir (varsayılan misafir).
 - Mağazalar: Google Play ve App Store.
+- Telefonlar arası oyun (2026-12-08): oda kodu ile bağlanma, kuran telefon yönetir, uygun 16 oyun çevrimiçi (ARCHITECTURE.md 'Online rooms'). Firebase Realtime Database + anonim giriş.
 - Reklam: menüde banner, 3 oyunda bir geçiş reklamı, "3 reklam izle, 30 dk reklamsız" ödüllü reklam modülü; modül diğer uygulamalara taşınabilir olacak.
 
 ## Bekleyen işler

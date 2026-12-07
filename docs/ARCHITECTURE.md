@@ -36,6 +36,27 @@ The page talks to the native wrapper only through `window.OyunKutusuNative` (inj
 - Rewarded ads: "3 reklam izle, 30 dakika reklamsız oyna". The user watches 3 rewarded ads in a row; after the third completed reward, all ads are off for 30 minutes (timestamp stored natively, survives restarts). Progress (0/3, 1/3, 2/3) is shown on the page.
 - The ad logic lives in a self-contained native class (`AdManager` on Android, `AdManager.swift` on iOS) plus a small JS helper, so it can be copied to other Svi App Developer apps.
 
+## Online rooms (multi-phone play, planned)
+Players can also play with each phone as its own controller: one phone hosts, the others join, everyone acts on their own phone.
+- Backend: Firebase **Realtime Database** (low latency, presence via `onDisconnect`) in the Oyun Kutusu Firebase project. Firebase **Anonymous Auth** gives every guest a uid; signed-in users (issue #4) reuse their uid.
+- The host phone is the authority: it deals roles, advances phases and computes results. No Cloud Functions.
+- Flow: "Arkadaşlarla bağlan" → host creates a room (5-character code + share link `sviapp.com/oyun-kutusu/oda/<code>` + QR) → others enter the code → lobby shows names and online dots → host picks an online-capable game and starts → at the end everyone returns to the lobby.
+- Limits: 2–12 players per room (Kızma Birader 2–4). Rooms are deleted 3 hours after the last activity.
+- Data (`/rooms/{code}`):
+  - `meta`: `{host, game, phase, round, createdAt, updatedAt}`
+  - `players/{uid}`: `{name, color, joinedAt, online}`
+  - `secret/{uid}`: that player's role / word / number — readable only by that uid (and writable by the host).
+  - `state`: public game state (timer end time, board, revealed results).
+  - `input/{uid}`: each player's vote / answer / move for the current round (player writes own, host reads all).
+- Presence: `players/{uid}/online` with `onDisconnect`; if the host disconnects for 20 s, the earliest-joined online player becomes host.
+- Security rules must enforce the read/write limits above; rules changes are deployed only after the architect's review and the owner's approval.
+- Online-capable games:
+  - Hidden roles: Sahtekar, Zaman Sahtekarı, Casus, Taklitçi, Uydurma Hikâye, 1’den 10’a, Kurt ve Çoban (phone is the narrator), Göz Kırpan Hırsız.
+  - Votes and answers: Kim Daha Olası?, Hangisini Seçerdin?, Doğru mu Uydurma mı?, İslami Bilgi Yarışması, Kaç Tahmin?, Komedi Ustası, Kelime Büyücüsü.
+  - Turn-based board: Kızma Birader (each player moves only their own colour).
+  - All other games stay single-phone (pass-and-play).
+- The single-phone versions must keep working offline and without an account.
+
 ## Build and release
 - Android: GitHub Actions builds a debug APK as an artifact on pushes to `main` that touch `android/**` or `public/**`. Signed release builds and Play upload come later and are done deliberately by the architect with the owner's approval.
 - iOS: via Codemagic / TestFlight later.
