@@ -13,7 +13,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 
 ## Bekleyen işler
 - Sahibin yapacakları: Firebase projesi açmak (oyun-kutusu), AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
-- Gemini görevleri: issues/ klasöründeki sıraya göre (1 Android sarmalayıcı, 2 reklam modülü, 3 iOS sarmalayıcı, 4 giriş).
+- Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (Firebase projesi açılınca adımlar yazılacak).
 
 ## Son işlemler
-- 2026-12-08: Depo dosyaları hazırlandı (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html).
+- 2026-12-08: Depo açıldı, ilk commit (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html). Issue #1–#4 açıldı.
