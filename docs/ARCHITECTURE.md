@@ -1,0 +1,55 @@
+# Architecture — Oyun Kutusu
+
+> Owned by the architect (Claude). Implementers (Gemini) read this, but do not edit it.
+> Detailed history and current state: `CLAUDE.md` (Turkish).
+
+## Purpose
+Family-friendly party game box: 40 pass-and-play games on one phone (hidden roles, party cards, family questions, Islamic quiz, game-night classics). Clean content, suitable for families.
+
+## Platforms and technology
+- One web game (`public/index.html`, vanilla HTML/CSS/JS, no build step) shared by web, Android and iOS.
+- Android: Java WebView wrapper, package `com.sviapp.oyunkutusu`, app name "Oyun Kutusu". Same pattern as `sviappdeveloper-sketch/top-potada/android` (reference only, do not modify that repo).
+- iOS: Swift WebView wrapper (XcodeGen), bundle id `com.sviapp.oyunkutusu`. Same pattern as top-potada `ios/`.
+- Firebase (new project, to be created by the owner): Authentication only for now.
+- AdMob for ads. Until the owner supplies real IDs, use Google's official test ad unit IDs.
+
+## Repository layout
+- `public/index.html` — the whole game. Edit surgically, never regenerate.
+- `android/` — Android wrapper (loads `public/` from bundled assets).
+- `ios/` — iOS wrapper.
+- `.github/workflows/` — build workflows (added by tasks that explicitly ask for it).
+- `play-store/`, `app-store/` — store material (later).
+
+## Native ↔ web bridge
+The page talks to the native wrapper only through `window.OyunKutusuNative` (injected by the wrapper) and receives callbacks through `window.okNative(event, dataJson)`.
+- The page must keep working in a normal browser when the bridge is missing (feature-detect).
+- Android back button: the wrapper calls `history.back()` in the WebView when `canGoBack()`; the page already uses `location.hash` screens (`#ana`, `#oyunlar`, `#daha`, `#oyun`). On `#ana` the page shows "Çıkmak için tekrar geri bas" and a second back within 2.2 s exits. When the page asks to exit (history reaches the start), the wrapper finishes the activity.
+
+## Sign-in (planned)
+- Options: Google, e-mail/password, Apple, guest. Guest is the default; all games work without an account.
+- Google sign-in must be native (Google blocks OAuth inside WebViews), then passed to Firebase Auth. Apple sign-in native on iOS.
+- Account data for now: display name, favourites, player list (synced when signed in, localStorage when guest).
+
+## Ads (reusable module, planned)
+- Banner on menu screens only, never during a game.
+- Interstitial at most once every 3 finished games and never more than once per 3 minutes.
+- Rewarded ads: "3 reklam izle, 30 dakika reklamsız oyna". The user watches 3 rewarded ads in a row; after the third completed reward, all ads are off for 30 minutes (timestamp stored natively, survives restarts). Progress (0/3, 1/3, 2/3) is shown on the page.
+- The ad logic lives in a self-contained native class (`AdManager` on Android, `AdManager.swift` on iOS) plus a small JS helper, so it can be copied to other Svi App Developer apps.
+
+## Build and release
+- Android: GitHub Actions builds a debug APK as an artifact on pushes to `main` that touch `android/**` or `public/**`. Signed release builds and Play upload come later and are done deliberately by the architect with the owner's approval.
+- iOS: via Codemagic / TestFlight later.
+- Version numbers are changed only by the architect.
+
+## Product requirements (must not regress)
+- 40 games, all playable offline, Turkish UI, vintage card-paper design (Caveat Brush + Patrick Hand fonts).
+- Main menu: Oyunlar, Rastgele Oyna, Arkadaşınla Oyna, Daha Fazla.
+- Games screen: card carousel with side peeks, list view, search, favourites.
+- Swipe cards left/right in games; tap to flip hidden cards.
+- "Alnındaki Ne?": landscape layout, tilt up = correct, tilt down = pass, tap halves as fallback.
+- No content about music, dating, fortune-telling or alcohol.
+
+## Decisions
+- Wrap the existing page instead of rewriting in Flutter (owner's choice, 2026-12-08).
+- Package / bundle id `com.sviapp.oyunkutusu` (owner's choice, 2026-12-08).
+- Stores: Google Play and App Store.
