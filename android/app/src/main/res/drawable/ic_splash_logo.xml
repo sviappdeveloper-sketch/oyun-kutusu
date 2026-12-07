@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Back cream paper card -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="-9"
+        android:translateX="-3"
+        android:translateY="1">
+        <path
+            android:fillColor="#FBF3DF"
+            android:strokeColor="#2B2420"
+            android:strokeWidth="2.4"
+            android:pathData="M37,26 L71,26 Q75,26 75,30 L75,78 Q75,82 71,82 L37,82 Q33,82 33,78 L33,30 Q33,26 37,26 Z" />
+    </group>
+
+    <!-- Front dark brown vintage card -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="5"
+        android:translateX="2"
+        android:translateY="0">
+        <path
+            android:fillColor="#2B2420"
+            android:pathData="M36,26 L72,26 Q76,26 76,30 L76,78 Q76,82 72,82 L36,82 Q32,82 32,78 L32,30 Q32,26 36,26 Z" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FBF3DF"
+            android:strokeWidth="1.8"
+            android:pathData="M39,31 L69,31 Q71,31 71,33 L71,75 Q71,77 69,77 L39,77 Q37,77 37,75 L37,33 Q37,31 39,31 Z" />
+        <path
+            android:fillColor="#FBF3DF"
+            android:pathData="M54,41 L64,54 L54,67 L44,54 Z" />
+        <path
+            android:fillColor="#C9A26B"
+            android:pathData="M54,47 L59.5,54 L54,61 L48.5,54 Z" />
+        <path
+            android:fillColor="#FBF3DF"
+            android:pathData="M42.5,35.5 L44.5,38 L42.5,40.5 L40.5,38 Z" />
+        <path
+            android:fillColor="#FBF3DF"
+            android:pathData="M65.5,67.5 L67.5,70 L65.5,72.5 L63.5,70 Z" />
+    </group>
+</vector>
