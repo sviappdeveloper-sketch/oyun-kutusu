@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Official Google AdMob test IDs. Replace with real IDs before release. -->
-    <string name="admob_app_id" translatable="false">ca-app-pub-3940256099942544~3347511713</string>
-    <string name="ad_banner" translatable="false">ca-app-pub-3940256099942544/6300978111</string>
-    <string name="ad_interstitial" translatable="false">ca-app-pub-3940256099942544/1033173712</string>
-    <string name="ad_rewarded" translatable="false">ca-app-pub-3940256099942544/5224354917</string>
+    <!-- Real AdMob IDs for Oyun Kutusu (Android). Debug builds switch to Google test unit IDs via BuildConfig.DEBUG. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-5425620592844224~3568215389</string>
+    <string name="ad_banner" translatable="false"></string>
+    <string name="ad_interstitial" translatable="false">ca-app-pub-5425620592844224/8653021109</string>
+    <string name="ad_rewarded" translatable="false">ca-app-pub-5425620592844224/6002807034</string>
 </resources>
