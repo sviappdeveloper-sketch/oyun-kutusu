@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <group
+        android:pivotX="60"
+        android:pivotY="70"
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:translateY="-8">
+        <!-- Base bar silhouette -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M15,87 L105,87 A4.5,4.5 0 0,1 109.5,91.5 A4.5,4.5 0 0,1 105,96 L15,96 A4.5,4.5 0 0,1 10.5,91.5 A4.5,4.5 0 0,1 15,87 Z" />
+        <!-- Four pawn silhouettes -->
+        <path
+            android:fillColor="#000000"
+            android:pathData="M16,84 q2,-20 9,-26 a9,9 0 1,1 6,0 q7,6 9,26 z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M38,84 q2,-24 10,-31 a10,10 0 1,1 7,0 q8,7 10,31 z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M62,84 q2,-24 10,-31 a10,10 0 1,1 7,0 q8,7 10,31 z" />
+        <path
+            android:fillColor="#000000"
+            android:pathData="M84,84 q2,-20 9,-26 a9,9 0 1,1 6,0 q7,6 9,26 z" />
+    </group>
+</vector>
