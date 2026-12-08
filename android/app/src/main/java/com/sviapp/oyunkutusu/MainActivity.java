@@ -268,6 +268,23 @@ public class MainActivity extends Activity {
         public void googleSignOut() {
             mainHandler.post(MainActivity.this::googleSignOut);
         }
+
+        @JavascriptInterface
+        public void share(final String text) {
+            mainHandler.post(() -> shareText(text));
+        }
+    }
+
+    private void shareText(String text) {
+        try {
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, "Oyun Kutusu odası");
+            send.putExtra(Intent.EXTRA_TEXT, text == null ? "" : text);
+            startActivity(Intent.createChooser(send, "Odayı paylaş"));
+        } catch (Exception ignored) {
+            // No share handler available on device.
+        }
     }
 
     @Override
