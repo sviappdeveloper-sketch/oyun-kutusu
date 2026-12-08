@@ -14,6 +14,7 @@
 
   let sdkPromise = null;
   let configPromise = null;
+  let anonPromise = null;
   let auth = null;
   let db = null;
   let fb = null;
@@ -144,7 +145,7 @@
         } else {
           stopUserSync();
           if (!user) {
-            authMod.signInAnonymously(auth).catch(() => {});
+            signInAnonOnce().catch(() => {});
           }
         }
       });
@@ -157,6 +158,42 @@
       throw err;
     });
     return sdkPromise;
+  }
+
+  function signInAnonOnce() {
+    if (!fb || !auth) return Promise.reject(new Error('not-ready'));
+    if (auth.currentUser) {
+      currentUser = auth.currentUser;
+      return Promise.resolve(auth.currentUser);
+    }
+    if (!anonPromise) {
+      anonPromise = fb.authMod.signInAnonymously(auth)
+        .then(r => {
+          currentUser = r.user;
+          return r.user;
+        })
+        .finally(() => {
+          anonPromise = null;
+        });
+    }
+    return anonPromise;
+  }
+
+  async function ensureUser() {
+    await ensureReady();
+    if (auth.currentUser) {
+      currentUser = auth.currentUser;
+      return auth.currentUser;
+    }
+    if (anonPromise) return anonPromise;
+    if (typeof auth.authStateReady === 'function') {
+      await auth.authStateReady();
+      if (auth.currentUser) {
+        currentUser = auth.currentUser;
+        return auth.currentUser;
+      }
+    }
+    return signInAnonOnce();
   }
 
   function stopUserSync() {
@@ -482,6 +519,7 @@
       ensureReady().catch(() => {});
     },
     ensureReady,
+    ensureUser,
     push: pushLocal,
     getUser: () => currentUser,
   };
