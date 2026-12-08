@@ -17,7 +17,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 
 ## Bekleyen işler
 - Firebase: proje `oyun-kutusu-sviapp` (Spark), RTDB europe-west1 (kilitli kurallar), Android/iOS/Web uygulamaları kayıtlı (PR #14).
-- Gemini'ye devredildi (#19): Firebase sağlayıcıları, kural deploy'u. Kalan: AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
+- Mağaza hazırlığı → toplu görev #39: #34 hesap silme + gizlilik/silme sayfaları (sviapp.com), #35 gerçek AdMob + app-ads.txt, #36 yayın imzası + imzalı AAB + anahtarsız Play yükleme, #37 Play Console kapalı test, #38 iOS App Store Connect + TestFlight. Sürüm 1.0.0 (1). Hedef kitle 13+. Üretime yayın / App Store incelemesine gönderme için sahibe AYRICA sorulacak.
 - Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı (birleşti, PR #27), #10, #11, #12 çevrimiçi oyunlar (birleşti, PR #31 içinde #32/#33 ile), #29 ana menü küçültme + avatar + güvenli alan (birleşti, PR #30).
 
 ## Son işlemler
@@ -32,3 +32,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: #19 toplu görev bitti. Gemini: Firebase sağlayıcıları açıldı (Anonymous, Email, Google, Apple), /users kuralları deploy edildi. Birleşenler: #21 (#20 banner kaldırıldı), #22 (#18 CI sabit imza anahtarı + SHA, keystore sahibin bilgisayarında C:\Users\Ya Allah\Documents\oyun-kutusu-ci-debug.jks), #23 (#17 logo D), #26 (#16 menü giriş düğmesi; #24 çakıştı, mimar main üzerine yeniden uyguladı), #27 (#9 oda altyapısı; #25 çakıştı, mimar yeniden uyguladı, menü düğmesi turuncu). APK run 47957793077 / artefakt 16122835002. Oda kuralları henüz deploy edilmedi → #28 toplu görev (deploy + canlı test + #10, #11, #12).
 - Not: Toplu görevlerde Gemini PR'ları aynı main'den açınca çakışıyor; #28'de her PR'dan önce git pull istendi.
 - 2026-12-08: #28 toplu görev bitti. Oda kuralları deploy edildi. Çift anonim giriş yarışı bulundu ve #31'de düzeltildi. PR #30 (#29) birleşti; yığın PR'lar #33→#32→#31 sırayla birleştirildi, #31 main'e squash. APK run 47990988933 / artefakt 16136118239. Gerçek telefonlarla çevrimiçi oyun sahip tarafından denenecek.
+- 2026-12-08: Mağaza hazırlığı planlandı, issue #34–#38 ve toplu #39 açıldı (top-potada düzeni örnek alındı).
