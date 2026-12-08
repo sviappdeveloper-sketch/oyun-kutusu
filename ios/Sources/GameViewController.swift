@@ -97,7 +97,8 @@ final class GameViewController: UIViewController {
       platform: function() { return 'ios'; },
       googleSignIn: function() { post('googleSignIn'); },
       googleSignOut: function() { post('googleSignOut'); },
-      appleSignIn: function() { post('appleSignIn'); }
+      appleSignIn: function() { post('appleSignIn'); },
+      share: function(text) { post('share', { text: String(text || '') }); }
     };
     navigator.vibrate = function(pattern) {
       var ms = Array.isArray(pattern)
@@ -117,6 +118,8 @@ final class GameViewController: UIViewController {
       GIDSignIn.sharedInstance.signOut()
     case "appleSignIn":
       appleSignIn()
+    case "share":
+      shareText(body["text"] as? String ?? "")
     case "haptic":
       let ms = (body["ms"] as? NSNumber)?.doubleValue ?? 30
       let style: UIImpactFeedbackGenerator.FeedbackStyle = ms >= 100 ? .heavy : (ms >= 60 ? .medium : .light)
@@ -124,6 +127,18 @@ final class GameViewController: UIViewController {
       generator.impactOccurred()
     default:
       break
+    }
+  }
+
+  private func shareText(_ text: String) {
+    DispatchQueue.main.async {
+      let vc = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+      if let pop = vc.popoverPresentationController {
+        pop.sourceView = self.view
+        pop.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 0, height: 0)
+        pop.permittedArrowDirections = []
+      }
+      self.present(vc, animated: true)
     }
   }
 
