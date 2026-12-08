@@ -25,9 +25,26 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Decode CI debug keystore
+        env:
+          OK_KEYSTORE_B64: ${{ secrets.OK_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$OK_KEYSTORE_B64" ]; then
+            printf '%s' "$OK_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ci-debug.jks"
+            echo "OK_KEYSTORE_PATH=$RUNNER_TEMP/ci-debug.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Build debug APK
         working-directory: android
+        env:
+          OK_KEYSTORE_PASSWORD: ${{ secrets.OK_KEYSTORE_PASSWORD }}
+          OK_KEY_ALIAS: ${{ secrets.OK_KEY_ALIAS }}
+          OK_KEY_PASSWORD: ${{ secrets.OK_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleDebug
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/ci-debug.jks"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
