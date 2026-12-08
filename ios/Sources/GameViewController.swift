@@ -1,5 +1,8 @@
 import UIKit
 import WebKit
+import AuthenticationServices
+import CryptoKit
+import GoogleSignIn
 
 final class GameViewController: UIViewController {
   // Kraft paper background (#c9a26b), matching Android splash/theme.
@@ -14,6 +17,7 @@ final class GameViewController: UIViewController {
   private static let backSwipeThreshold: CGFloat = 60.0
 
   private var webView: WKWebView!
+  private var appleRawNonce: String?
 
   override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -90,7 +94,10 @@ final class GameViewController: UIViewController {
       }
     };
     window.OyunKutusuNative = {
-      platform: function() { return 'ios'; }
+      platform: function() { return 'ios'; },
+      googleSignIn: function() { post('googleSignIn'); },
+      googleSignOut: function() { post('googleSignOut'); },
+      appleSignIn: function() { post('appleSignIn'); }
     };
     navigator.vibrate = function(pattern) {
       var ms = Array.isArray(pattern)
@@ -104,6 +111,12 @@ final class GameViewController: UIViewController {
 
   fileprivate func handleMessage(_ body: [String: Any]) {
     switch body["cmd"] as? String ?? "" {
+    case "googleSignIn":
+      googleSignIn()
+    case "googleSignOut":
+      GIDSignIn.sharedInstance.signOut()
+    case "appleSignIn":
+      appleSignIn()
     case "haptic":
       let ms = (body["ms"] as? NSNumber)?.doubleValue ?? 30
       let style: UIImpactFeedbackGenerator.FeedbackStyle = ms >= 100 ? .heavy : (ms >= 60 ? .medium : .light)
@@ -112,6 +125,120 @@ final class GameViewController: UIViewController {
     default:
       break
     }
+  }
+
+  private func notifyAuth(_ payload: [String: Any]) {
+    guard let data = try? JSONSerialization.data(withJSONObject: payload),
+          let json = String(data: data, encoding: .utf8) else { return }
+    let js = "window.okNative&&window.okNative(\"auth\",\(Self.quote(json)))"
+    DispatchQueue.main.async {
+      self.webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+  }
+
+  private static func quote(_ s: String) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: s, options: .fragmentsAllowed),
+          let quoted = String(data: data, encoding: .utf8) else { return "\"\"" }
+    return quoted
+  }
+
+  private static func resolveGoogleClientID() -> String {
+    if let plistURL = Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist"),
+       let dict = NSDictionary(contentsOf: plistURL),
+       let id = dict["CLIENT_ID"] as? String,
+       !id.isEmpty {
+      return id
+    }
+    return (Bundle.main.object(forInfoDictionaryKey: "GIDClientID") as? String) ?? ""
+  }
+
+  // MARK: - Google Sign-In
+  private func googleSignIn() {
+    let clientID = Self.resolveGoogleClientID()
+    guard !clientID.isEmpty else {
+      notifyAuth(["provider": "google", "error": "iOS Google ayarı eksik"])
+      return
+    }
+    GIDSignIn.sharedInstance.configuration = GIDConfiguration(clientID: clientID)
+    GIDSignIn.sharedInstance.signIn(withPresenting: self) { [weak self] result, error in
+      guard let self = self else { return }
+      if let error = error {
+        let canceled = (error as NSError).code == GIDSignInError.Code.canceled.rawValue
+        self.notifyAuth(["provider": "google", "error": canceled ? "cancel" : error.localizedDescription])
+        return
+      }
+      guard let idToken = result?.user.idToken?.tokenString else {
+        self.notifyAuth(["provider": "google", "error": "Google yanıtı okunamadı"])
+        return
+      }
+      self.notifyAuth(["provider": "google", "idToken": idToken])
+    }
+  }
+
+  // MARK: - Sign in with Apple
+  private func appleSignIn() {
+    let rawNonce = Self.randomNonce()
+    appleRawNonce = rawNonce
+    let hashedNonce = SHA256.hash(data: Data(rawNonce.utf8))
+      .map { String(format: "%02x", $0) }
+      .joined()
+
+    let request = ASAuthorizationAppleIDProvider().createRequest()
+    request.requestedScopes = [.fullName, .email]
+    request.nonce = hashedNonce
+
+    let controller = ASAuthorizationController(authorizationRequests: [request])
+    controller.delegate = self
+    controller.presentationContextProvider = self
+    controller.performRequests()
+  }
+
+  private static func randomNonce(length: Int = 32) -> String {
+    let charset = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+    var result = ""
+    while result.count < length {
+      var bytes = [UInt8](repeating: 0, count: 16)
+      let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+      if status != errSecSuccess {
+        bytes = (0..<16).map { _ in UInt8.random(in: 0...255) }
+      }
+      for byte in bytes where result.count < length && Int(byte) < charset.count {
+        result.append(charset[Int(byte)])
+      }
+    }
+    return result
+  }
+}
+
+extension GameViewController: ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
+  func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+    return view.window ?? UIWindow()
+  }
+
+  func authorizationController(
+    controller: ASAuthorizationController,
+    didCompleteWithAuthorization authorization: ASAuthorization
+  ) {
+    guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+          let tokenData = credential.identityToken,
+          let idToken = String(data: tokenData, encoding: .utf8),
+          let rawNonce = appleRawNonce else {
+      notifyAuth(["provider": "apple", "error": "Apple yanıtı okunamadı"])
+      return
+    }
+    notifyAuth([
+      "provider": "apple",
+      "idToken": idToken,
+      "rawNonce": rawNonce
+    ])
+  }
+
+  func authorizationController(
+    controller: ASAuthorizationController,
+    didCompleteWithError error: Error
+  ) {
+    let canceled = (error as? ASAuthorizationError)?.code == .canceled
+    notifyAuth(["provider": "apple", "error": canceled ? "cancel" : error.localizedDescription])
   }
 }
 

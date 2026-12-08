@@ -13,7 +13,20 @@
           "package_name": "com.sviapp.oyunkutusu"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "811334626269-ultdq8p5eqs7khg8dk5s6cc4ro41ich0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sviapp.oyunkutusu",
+            "certificate_hash": "c34b3e63a453b426bdd66bb966796e32ecaf657b"
+          }
+        },
+        {
+          "client_id": "811334626269-jlqqemlt2dljh7dgvjlc9f1mmtq7pdc6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyDW9UPCxen1xkXQeUuCnIwBsB4oR91B3nI"
@@ -21,7 +34,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "811334626269-jlqqemlt2dljh7dgvjlc9f1mmtq7pdc6.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "811334626269-83ajp971skkd7rmfpk8tucd40ql98a67.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.sviapp.oyunkutusu"
+              }
+            }
+          ]
         }
       }
     }

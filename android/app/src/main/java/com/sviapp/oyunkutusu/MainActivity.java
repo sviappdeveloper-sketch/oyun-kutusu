@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -20,6 +21,21 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import org.json.JSONException;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
@@ -29,12 +45,15 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private AdManager adManager;
+    private CredentialManager credentialManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        credentialManager = CredentialManager.create(this);
 
         int kraftColor = Color.parseColor("#c9a26b");
 
@@ -116,6 +135,89 @@ public class MainActivity extends Activity {
         });
     }
 
+    private String resolveWebClientId() {
+        int resId = getResources().getIdentifier("default_web_client_id", "string", getPackageName());
+        return resId != 0 ? getString(resId) : "";
+    }
+
+    private void sendAuthToken(String provider, String idToken) {
+        JSONObject obj = new JSONObject();
+        try {
+            obj.put("provider", provider);
+            obj.put("idToken", idToken);
+        } catch (JSONException ignored) {
+        }
+        notifyWeb("auth", obj.toString());
+    }
+
+    private void sendAuthError(String provider, String error) {
+        JSONObject obj = new JSONObject();
+        try {
+            obj.put("provider", provider);
+            obj.put("error", error == null ? "Giriş başarısız" : error);
+        } catch (JSONException ignored) {
+        }
+        notifyWeb("auth", obj.toString());
+    }
+
+    private void googleSignIn() {
+        String webClientId = resolveWebClientId();
+        if (webClientId.isEmpty()) {
+            sendAuthError("google", "Google girişi henüz yapılandırılmadı");
+            return;
+        }
+        GetSignInWithGoogleOption option = new GetSignInWithGoogleOption.Builder(webClientId).build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(option)
+                .build();
+        credentialManager.getCredentialAsync(
+                this,
+                request,
+                new CancellationSignal(),
+                mainHandler::post,
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse result) {
+                        Credential credential = result.getCredential();
+                        if (credential instanceof CustomCredential
+                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            try {
+                                String idToken = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
+                                sendAuthToken("google", idToken);
+                            } catch (Exception e) {
+                                sendAuthError("google", "Google yanıtı okunamadı");
+                            }
+                        } else {
+                            sendAuthError("google", "Beklenmeyen giriş türü");
+                        }
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        String msg = e instanceof GetCredentialCancellationException
+                                ? "cancel"
+                                : (e.getMessage() != null ? e.getMessage() : "Google girişi başarısız");
+                        sendAuthError("google", msg);
+                    }
+                });
+    }
+
+    private void googleSignOut() {
+        credentialManager.clearCredentialStateAsync(
+                new ClearCredentialStateRequest(),
+                new CancellationSignal(),
+                mainHandler::post,
+                new CredentialManagerCallback<Void, ClearCredentialException>() {
+                    @Override
+                    public void onResult(Void result) {
+                    }
+
+                    @Override
+                    public void onError(ClearCredentialException e) {
+                    }
+                });
+    }
+
     private class OyunKutusuBridge {
         @JavascriptInterface
         public String platform() {
@@ -146,6 +248,16 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String adStatus() {
             return adManager != null ? adManager.getStatusJson() : "{\"adFreeUntil\":0,\"rewardCount\":0}";
+        }
+
+        @JavascriptInterface
+        public void googleSignIn() {
+            mainHandler.post(MainActivity.this::googleSignIn);
+        }
+
+        @JavascriptInterface
+        public void googleSignOut() {
+            mainHandler.post(MainActivity.this::googleSignOut);
         }
     }
 
