@@ -46,6 +46,9 @@ targets:
           UIColorName: LaunchBG
           UIImageName: LaunchCard
         GIDClientID: $(OK_GOOGLE_CLIENT_ID)
+        GADApplicationIdentifier: ca-app-pub-5425620592844224~7124317012
+        OKAdInterstitialUnitID: ca-app-pub-5425620592844224/7136372415
+        OKAdRewardedUnitID: ca-app-pub-5425620592844224/7791686376
         CFBundleURLTypes:
           - CFBundleURLName: google
             CFBundleURLSchemes: [$(OK_GOOGLE_REVERSED_CLIENT_ID)]
