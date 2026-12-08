@@ -12,9 +12,12 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - Telefonlar arası oyun (2026-12-08): oda kodu ile bağlanma, kuran telefon yönetir, uygun 16 oyun çevrimiçi (ARCHITECTURE.md 'Online rooms'). Firebase Realtime Database + anonim giriş.
 - Reklam: menüde banner, 3 oyunda bir geçiş reklamı, "3 reklam izle, 30 dk reklamsız" ödüllü reklam modülü; modül diğer uygulamalara taşınabilir olacak.
 
+## Sahibin tercihi (2026-12-08)
+- Sahip elle adım yapmak istemiyor: konsol işleri (Firebase, AdMob vb.), kural deploy'u, secret'lar Gemini'ye (Antigravity tarayıcısı / CLI) yaptırılır. Sahibe sadece Antigravity'de yazacağı tek komut söylenir. Birden çok görev varsa toplu issue açılır.
+
 ## Bekleyen işler
 - Firebase: proje `oyun-kutusu-sviapp` (Spark), RTDB europe-west1 (kilitli kurallar), Android/iOS/Web uygulamaları kayıtlı (PR #14).
-- Sahibin yapacakları: Firebase'de Anonymous, Email/Password, Google, Apple sağlayıcılarını açmak; AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
+- Gemini'ye devredildi (#19): Firebase sağlayıcıları, kural deploy'u. Kalan: AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
 - Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı, #10 gizli rol oyunları çevrimiçi, #11 oylama/cevap oyunları çevrimiçi, #12 çevrimiçi Kızma Birader (#9–#12 Firebase projesine ve PR #8'e bağlı).
 
 ## Son işlemler
@@ -25,3 +28,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: Kızma Birader, 41 oyun için detaylı anlatım, kart yazısı sığdırma eklendi (artifact + PR #8; sahibin açık talimatıyla birleştirildi, APK run 47942911947). Telefonlar arası oyun planı ARCHITECTURE.md'ye yazıldı, issue #9–#12 açıldı.
 - 2026-12-08: #13 (PR #14) Firebase kurulumu incelendi, birleştirildi. #4 ve #9 issue'ları proje bilgileriyle güncellendi. Kurallar her zaman mimar incelemesinden sonra deploy edilecek.
 - 2026-12-08: PR #15 (#4 giriş) incelendi, birleştirildi. APK run 47949727900 / artefakt 16117163742. database.rules.json (/users/$uid sahibine açık) henüz deploy edilmedi, sahibin onayı bekleniyor. Release keystore SHA'sı Play öncesi eklenecek. Sıradaki: #9.
+- 2026-12-08: Logo D (dört piyon) seçildi, design/logo.svg + logo-foreground.svg. Issue #16 (ana menü giriş düğmesi), #17 (logo), #18 (CI APK'da Google girişi: sabit imza anahtarı + SHA), #19 (toplu: sahip işleri + #18, #17, #16, #9) açıldı. Rules deploy'una sahip onay verdi.
