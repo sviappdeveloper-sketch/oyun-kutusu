@@ -135,13 +135,38 @@ public class MainActivity extends Activity {
     }
 
     private void sendAuthError(String provider, String error) {
+        sendAuthError(provider, error, null);
+    }
+
+    private void sendAuthError(String provider, String error, String code) {
         JSONObject obj = new JSONObject();
         try {
             obj.put("provider", provider);
             obj.put("error", error == null ? "Giriş başarısız" : error);
+            if (code != null && !code.isEmpty()) {
+                obj.put("code", code);
+            }
         } catch (JSONException ignored) {
         }
         notifyWeb("auth", obj.toString());
+    }
+
+    private static String extractCredentialErrorCode(GetCredentialException e) {
+        String msg = e.getMessage();
+        if (msg != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?:\\[|code[=:\\s]+|status[=:\\s]+|\\b)(\\d{1,5})(?:\\]|\\b)")
+                    .matcher(msg);
+            if (m.find()) {
+                return m.group(1);
+            }
+        }
+        String type = e.getType();
+        if (type != null && !type.isEmpty()) {
+            int dot = type.lastIndexOf('.');
+            return dot >= 0 && dot + 1 < type.length() ? type.substring(dot + 1) : type;
+        }
+        return e.getClass().getSimpleName();
     }
 
     private void googleSignIn() {
@@ -178,10 +203,12 @@ public class MainActivity extends Activity {
 
                     @Override
                     public void onError(GetCredentialException e) {
-                        String msg = e instanceof GetCredentialCancellationException
-                                ? "cancel"
-                                : (e.getMessage() != null ? e.getMessage() : "Google girişi başarısız");
-                        sendAuthError("google", msg);
+                        if (e instanceof GetCredentialCancellationException) {
+                            sendAuthError("google", "cancel", null);
+                            return;
+                        }
+                        String msg = e.getMessage() != null ? e.getMessage() : "Google girişi başarısız";
+                        sendAuthError("google", msg, extractCredentialErrorCode(e));
                     }
                 });
     }

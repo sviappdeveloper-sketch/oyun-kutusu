@@ -273,13 +273,23 @@
     return await signInWithCredential(auth, credential);
   }
 
+  function formatNativeAuthError(d) {
+    const label = d.provider === 'apple' ? 'Apple girişi olmadı' : 'Google girişi olmadı';
+    const rawCode = d.code ? String(d.code).trim() : '';
+    const errText = String(d.error || '');
+    const numMatch = rawCode.match(/^\d+$/) ? rawCode : (errText.match(/(?:code|kod|status|\[)\s*[:=]?\s*(\d+)/i)?.[1] || '');
+    if (numMatch) return `${label} (kod ${numMatch})`;
+    if (rawCode) return `${label} (${rawCode})`;
+    return errText ? `${label} (${errText.slice(0, 60)})` : label;
+  }
+
   async function handleNativeAuth(data) {
     let d = data;
     try { if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return; }
     if (!d) return;
     if (d.error) {
       setBusy(false);
-      if (d.error !== 'cancel') toast(String(d.error));
+      if (d.error !== 'cancel') toast(formatNativeAuthError(d));
       return;
     }
     try {
@@ -296,8 +306,9 @@
         toast('Apple ile giriş yapıldı');
       }
     } catch (err) {
+      const code = err && err.code ? String(err.code) : '';
       const msg = formatAuthError(err);
-      if (msg) toast(msg);
+      if (msg) toast(code ? `${msg} (${code})` : msg);
     } finally {
       setBusy(false);
       renderUI();

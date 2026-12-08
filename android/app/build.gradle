@@ -22,7 +22,24 @@ android {
         versionName '1.0.0'
     }
 
+    signingConfigs {
+        ci {
+            def ksPath = System.getenv('OK_KEYSTORE_PATH')
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('OK_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('OK_KEY_ALIAS')
+                keyPassword System.getenv('OK_KEY_PASSWORD')
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (System.getenv('OK_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.ci
+            }
+        }
         release {
             minifyEnabled false
         }

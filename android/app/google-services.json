@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "811334626269-lr7b3p55ekn3s4sj22tigtcau6po6ron.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sviapp.oyunkutusu",
+            "certificate_hash": "50ea02f46bf6e30cfc6040bfa8cd98ddcc8e874e"
+          }
+        },
+        {
           "client_id": "811334626269-ultdq8p5eqs7khg8dk5s6cc4ro41ich0.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
