@@ -377,7 +377,9 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 .lbd{width:min(92vw,440px);aspect-ratio:1;margin:0 auto;border:2px solid var(--ink);border-radius:12px;background:var(--noise),var(--paper);box-shadow:3px 3px 0 var(--ink);touch-action:manipulation}
 .lbd svg{width:100%;height:100%;display:block}
 .lbd .tk{cursor:pointer}.lbd .tk.can circle.o{stroke:#2b2420;stroke-width:3;animation:pul .8s infinite alternate}
+.lbd .tk.moved{animation:tkpop .32s ease;transform-box:fill-box;transform-origin:center}
 @keyframes pul{to{stroke-width:6}}
+@keyframes tkpop{0%{transform:scale(1.45)}100%{transform:scale(1)}}
 .lbar{display:flex;align-items:center;gap:12px;justify-content:center}
 .dice{width:72px;height:72px;border:2px solid var(--ink);border-radius:14px;background:var(--noise),var(--paper);box-shadow:3px 3px 0 var(--ink);font:44px/1 "Caveat Brush",cursive}
 .dice.roll{animation:dr .5s}
@@ -775,38 +777,17 @@ const RUN={
    lobby()},
  letter(){const show=()=>{stop();const L=LETTERS[rnd(LETTERS.length)],cs=shuffle(CATS).slice(0,5);
    card(`<div style="display:flex;gap:22px;align-items:center;text-align:left"><div class="big" style="font-size:clamp(72px,20vw,110px)">${L}</div><ul class="list">${cs.map(c=>`<li>${c}</li>`).join('')}</ul></div>`,{top:'<div class="timer" id="tm">60</div>',swipe:show,rl:'Yeni harf',ll:'Yeni harf',btns:'<button class="bg" data-k="go">60 sn başlat</button>',keys:{go:()=>{if(!tick)timerSet(60,'#tm',()=>{const t=$('#tm');if(t)t.textContent='Kalemler bırakılsın!'})}}})};show()},
- ludo(){const COL=[['Kırmızı','#b5473b'],['Mavi','#3f6e8c'],['Sarı','#d9a33a'],['Mor','#6b3d6e']];
-   const TR=[[0,4],[1,4],[2,4],[3,4],[4,4],[4,3],[4,2],[4,1],[4,0],[5,0],[6,0],[6,1],[6,2],[6,3],[6,4],[7,4],[8,4],[9,4],[10,4],[10,5],[10,6],[9,6],[8,6],[7,6],[6,6],[6,7],[6,8],[6,9],[6,10],[5,10],[4,10],[4,9],[4,8],[4,7],[4,6],[3,6],[2,6],[1,6],[0,6],[0,5]];
-   const HM=[[[1,5],[2,5],[3,5],[4,5]],[[5,1],[5,2],[5,3],[5,4]],[[9,5],[8,5],[7,5],[6,5]],[[5,9],[5,8],[5,7],[5,6]]];
-   const YD=[[[0,0],[1,0],[0,1],[1,1]],[[9,0],[10,0],[9,1],[10,1]],[[9,9],[10,9],[9,10],[10,10]],[[0,9],[1,9],[0,10],[1,10]]];
+ ludo(){const R=window.okLudoRules,COL=R.COL;
    let n=4;const setup=()=>{stop();card(`<div style="width:100%"><div class="hint" style="margin:0 0 10px">Kaç kişi oynayacak?</div><div class="picks" style="justify-content:center">${[2,3,4].map(k=>`<button data-k="n${k}" style="${k===n?'background:var(--c);color:var(--paper)':''}">${k} kişi</button>`).join('')}</div><div class="hint" style="margin-top:14px">Renkler: ${COL.slice(0,n).map((c,i)=>`<b style="color:${c[1]}">${esc(players[i]||c[0])}</b>`).join(', ')}</div></div>`,{tag:'Kızma Birader',btns:'<button class="bg" data-k="go">Başla</button>',keys:{n2:()=>{n=2;setup()},n3:()=>{n=3;setup()},n4:()=>{n=4;setup()},go:play}})};
-   const play=()=>{const seats=n===2?[0,2]:[0,1,2,3].slice(0,n);const nm=seats.map(s=>players[seats.indexOf(s)]||COL[s][0]);
-     const P=seats.map(()=>[-1,-1,-1,-1]);let turn=0,die=0,rolled=false,tries=0,over=false;
-     const abs=(si,p)=>(seats[si]*10+p)%40;
-     const cellOf=(si,t)=>{const p=P[si][t];if(p<0)return YD[seats[si]][t];if(p>=40)return HM[seats[si]][p-40];return TR[abs(si,p)]};
-     const occ=(si,p)=>P[si].some(q=>q===p);
-     const canMove=(si,t,d)=>{const p=P[si][t];if(p<0)return d===6&&!occ(si,0);const np=p+d;if(np>43)return false;if(np>=40){for(let q=p+1;q<=np;q++)if(q>=40&&occ(si,q))return false;return true}return !occ(si,np)};
-     const movable=()=>[0,1,2,3].filter(t=>canMove(turn,t,die));
-     const allYard=si=>P[si].every((p,t)=>p<0||(p>=40&&P[si].filter(q=>q>p).length===43-p));
-     const cx=v=>v*36+18+2;
-     const draw=msg=>{const mv=rolled?movable():[];const c=COL[seats[turn]][1];
-       const cells=TR.map(([x,y],i)=>{const st=[0,10,20,30].indexOf(i);const fill=st>=0&&seats.includes(st)?COL[st][1]:'#fbf3df';return `<rect x="${x*36+4}" y="${y*36+4}" width="32" height="32" rx="7" fill="${fill}" fill-opacity="${st>=0?.55:1}" stroke="#2b2420" stroke-width="1.5"/>`}).join('')+
-         HM.map((h,s)=>h.map(([x,y])=>`<rect x="${x*36+4}" y="${y*36+4}" width="32" height="32" rx="7" fill="${COL[s][1]}" fill-opacity="${seats.includes(s)?.35:.08}" stroke="#2b2420" stroke-width="1.2"/>`).join('')).join('')+
-         YD.map((h,s)=>h.map(([x,y])=>`<circle cx="${cx(x)}" cy="${cx(y)}" r="14" fill="${COL[s][1]}" fill-opacity="${seats.includes(s)?.22:.06}" stroke="#2b2420" stroke-width="1.2" stroke-dasharray="3 3"/>`).join('')).join('')+
-         '<rect x="184" y="184" width="32" height="32" rx="8" fill="#2b2420" fill-opacity=".85"/>';
-       const stackN={};const toks=[];seats.forEach((s,si)=>P[si].forEach((p,t)=>{const [x,y]=cellOf(si,t);const key=x+','+y;const k=stackN[key]=(stackN[key]||0)+1;const off=(k-1)*5;const can=si===turn&&mv.includes(t)&&!over;
-         toks.push(`<g class="tk ${can?'can':''}" data-k="${can?'t'+t:'x'}"><circle class="o" cx="${cx(x)+off}" cy="${cx(y)-off}" r="12" fill="${COL[s][1]}" stroke="#2b2420" stroke-width="2"/><circle cx="${cx(x)+off-3}" cy="${cx(y)-off-4}" r="4" fill="#fff" opacity=".55"/></g>`)}));
-       swipeFn=null;B.innerHTML=`<div class="ludo" style="--pc:${c}"><div class="lmsg">${msg}</div><div class="lbd"><svg viewBox="0 0 400 400">${cells}${toks.join('')}</svg></div><div class="lbar"><span style="font-size:20px">Sıra: <b style="color:${c}">${esc(nm[turn])}</b></span><button class="dice" data-k="roll" ${rolled||over?'disabled':''} aria-label="Zar at">${die||'🎲'}</button></div></div>`;
-       keyMap={roll:doRoll,...Object.fromEntries([0,1,2,3].map(t=>[`t${t}`,()=>move(t)])),x:()=>{}}};
-     const next=()=>{rolled=false;tries=0;turn=(turn+1)%seats.length;die=0;draw(`${esc(nm[turn])} zar atsın`)};
-     const doRoll=()=>{if(rolled||over)return;die=1+rnd(6);rolled=true;tries++;buzz(30);const mv=movable();
-       if(!mv.length){if(allYard(turn)&&die!==6&&tries<3){rolled=false;draw(`${die} geldi. Çıkmak için 6 lazım, tekrar at (${tries}/3)`)}else{draw(`${die} geldi, oynanacak piyon yok`);setTimeout(()=>{if(!over)next()},1100)}}
-       else draw(`${die} geldi! Oynatmak istediğin piyona dokun`);const d=B.querySelector('.dice');if(d){d.classList.add('roll')}};
-     const move=t=>{if(!rolled||over||!canMove(turn,t,die))return;const p=P[turn][t];const np=p<0?0:p+die;P[turn][t]=np;let msg='';
-       if(np<40){const a=abs(turn,np);seats.forEach((s,si)=>{if(si===turn)return;P[si].forEach((q,u)=>{if(q>=0&&q<40&&abs(si,q)===a){P[si][u]=-1;msg=`${esc(nm[turn])}, ${esc(nm[si])} piyonunu yedi! Kızma birader!`;buzz([40,30,80])}})})}
-       if(P[turn].every(q=>q>=40)){over=true;rolled=false;draw(`🏆 ${esc(nm[turn])} kazandı!`);B.querySelector('.ludo').insertAdjacentHTML('beforeend','<div class="row"><button class="bg" data-k="ag">Yeni oyun</button></div>');keyMap.ag=setup;return}
-       if(die===6){rolled=false;tries=0;draw((msg?msg+' ':'')+`6 geldi, ${esc(nm[turn])} tekrar atar`)}else{rolled=false;tries=0;turn=(turn+1)%seats.length;const d0=die;die=0;draw((msg?msg+' · ':'')+`Sıra ${esc(nm[turn])}'da`)}};
-     draw(`${esc(nm[0])} başlıyor, zarı at`)};
+   const play=()=>{const seats=R.seatsFor(n);let st=R.createState(seats.map((s,i)=>players[i]||COL[s][0]));
+     const draw=(hl)=>{const c=COL[st.seats[st.turn]][1];
+       swipeFn=null;B.innerHTML=`<div class="ludo" style="--pc:${c}"><div class="lmsg">${esc(st.msg)}</div><div class="lbd">${R.renderBoardSvg(st,{interactive:true,attrName:'data-k',highlightToken:hl||null})}</div><div class="lbar"><span style="font-size:20px">Sıra: <b style="color:${c}">${esc(st.names[st.turn])}</b></span><button class="dice" data-k="roll" ${st.rolled||st.over?'disabled':''} aria-label="Zar at">${st.die||'🎲'}</button></div></div>`;
+       keyMap={roll:doRoll,...Object.fromEntries([0,1,2,3].map(t=>[`t${t}`,()=>move(t)])),x:()=>{}};
+       if(st.over){B.querySelector('.ludo').insertAdjacentHTML('beforeend','<div class="row"><button class="bg" data-k="ag">Yeni oyun</button></div>');keyMap.ag=setup}};
+     const doRoll=()=>{const r=R.applyRoll(st,1+rnd(6));if(!r)return;st=r.nextState;buzz(30);draw();const d=B.querySelector('.dice');if(d)d.classList.add('roll');
+       if(r.needPass){setTimeout(()=>{if(!st.over){const adv=R.advanceTurn(st);if(adv){st=adv;draw()}}},1100)}};
+     const move=t=>{const turnBefore=st.turn;const r=R.applyMove(st,t);if(!r)return;st=r.nextState;if(r.captured)buzz([40,30,80]);draw({si:turnBefore,t})};
+     draw()};
    setup()},
  chain(){deck(CHAIN,w=>`<div><div class="hint" style="margin:0 0 6px">İlk kelime</div><div class="big">${esc(w)}</div><div class="timer" id="tm" style="margin-top:12px">5</div></div>`,{btn:'<button class="bd" data-k="t">5 sn</button>',keys:()=>({t:()=>timerSet(5,'#tm',()=>{const t=$('#tm');if(t)t.textContent='Süre!'})})})},
  est(){deck(EST,([q])=>`<div><span class="serif">${esc(q)}</span><div class="hint">Tahminini söyle, sonra cevap için karta dokun.</div></div>`,{tap:([q,a,n])=>flipTo(`<div><div class="hint" style="margin:0 0 6px">Cevap</div><div class="big">${a.toLocaleString('tr-TR')}</div><div class="hint">${esc(n)}</div></div>`)})},
@@ -903,9 +884,11 @@ drawChips();
 window.okStore={getFavs:()=>[...favs],setFavs:a=>{favs=new Set(a);try{localStorage.setItem('ok-fav',JSON.stringify([...favs]))}catch(e){}render()},getPlayers:()=>players.slice(),setPlayers:a=>{players=a.slice(0,20);try{localStorage.setItem('ok-players',JSON.stringify(players))}catch(e){}drawChips()},getGames:()=>GAMES.map(g=>({id:g.id,t:g.t,d:g.d,p:g.p,m:g.m,how:g.how,c:g.c,cat:CAT[g.c]})),getContent:()=>({IMP,SPY,FAKE,STORYT,SCALE,LIKELY,WYR,FACTS,QUIZ,EST,COMEDY,LETTERS,CATS}),toast};
 }
 </script>
+<script defer src="ludo-rules.js"></script>
 <script defer src="account.js"></script>
 <script defer src="online.js"></script>
 <script defer src="online-roles.js"></script>
 <script defer src="online-quiz.js"></script>
+<script defer src="online-ludo.js"></script>
 </body>
 </html>
