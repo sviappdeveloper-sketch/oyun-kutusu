@@ -302,6 +302,27 @@ public class MainActivity extends Activity {
         public void share(final String text) {
             mainHandler.post(() -> shareText(text));
         }
+
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            mainHandler.post(() -> openExternalUrl(url));
+        }
+    }
+
+    private void openExternalUrl(String url) {
+        if (url == null || url.isEmpty()) {
+            return;
+        }
+        try {
+            Uri uri = Uri.parse(url);
+            String scheme = uri.getScheme();
+            if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) {
+                return;
+            }
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (Exception ignored) {
+            // No external browser available on device.
+        }
     }
 
     private void shareText(String text) {
