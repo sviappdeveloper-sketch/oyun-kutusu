@@ -55,28 +55,81 @@
     }
   }
 
-  const ACC_LABEL_KEY = 'ok-acc-label';
-  const readCachedLabel = () => { try { return localStorage.getItem(ACC_LABEL_KEY) || ''; } catch (e) { return ''; } };
-  const writeCachedLabel = v => { try { if (v) localStorage.setItem(ACC_LABEL_KEY, v); else localStorage.removeItem(ACC_LABEL_KEY); } catch (e) {} };
+  const ACC_CACHE_KEY = 'ok-acc-cache';
+  const PERSON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
+  const readAccCache = () => {
+    try {
+      const raw = localStorage.getItem(ACC_CACHE_KEY);
+      if (raw) return JSON.parse(raw);
+      const legacy = localStorage.getItem('ok-acc-label');
+      return legacy ? { name: legacy, email: '', photoURL: '' } : null;
+    } catch (e) { return null; }
+  };
+  const writeAccCache = info => {
+    try {
+      if (info) localStorage.setItem(ACC_CACHE_KEY, JSON.stringify(info));
+      else localStorage.removeItem(ACC_CACHE_KEY);
+      localStorage.removeItem('ok-acc-label');
+    } catch (e) {}
+  };
+
+  function initialOf(name, email) {
+    const src = (name || email || 'H').trim();
+    return src ? src.charAt(0).toLocaleUpperCase('tr') : 'H';
+  }
+
+  function renderAvatar(el, info) {
+    if (!el) return;
+    el.innerHTML = '';
+    if (!info) {
+      el.innerHTML = PERSON_SVG;
+      return;
+    }
+    const letter = initialOf(info.name, info.email);
+    if (info.photoURL) {
+      const img = document.createElement('img');
+      img.src = info.photoURL;
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.onerror = () => { el.textContent = letter; };
+      el.appendChild(img);
+    } else {
+      el.textContent = letter;
+    }
+  }
 
   function renderUI() {
     const box = $('#accBox');
+    const menuBtn = $('#accMenuBtn');
     const menuLbl = $('#accMenuLbl');
-    const signedIn = !!(currentUser && !currentUser.isAnonymous);
+    const avBtn = $('#accAvatarBtn');
+    const prof = $('#accProfile');
+    const sheetAv = $('#accSheetAv');
+    const sheetName = $('#accSheetName');
+    const sheetEmail = $('#accSheetEmail');
 
-    if (menuLbl) {
-      if (signedIn) {
-        const shortName = currentUser.displayName || currentUser.email || 'Hesap';
-        writeCachedLabel(shortName);
-        menuLbl.textContent = `Hesabım · ${shortName}`;
-      } else if (fb) {
-        writeCachedLabel('');
-        menuLbl.textContent = 'Giriş yap';
-      } else {
-        const cached = readCachedLabel();
-        menuLbl.textContent = cached ? `Hesabım · ${cached}` : 'Giriş yap';
-      }
+    const signedIn = !!(currentUser && !currentUser.isAnonymous);
+    let info = null;
+    if (signedIn) {
+      info = {
+        name: currentUser.displayName || '',
+        email: currentUser.email || '',
+        photoURL: currentUser.photoURL || '',
+      };
+      writeAccCache(info);
+    } else if (fb) {
+      writeAccCache(null);
+    } else {
+      info = readAccCache();
     }
+
+    const effectiveSignedIn = !!info;
+    renderAvatar(avBtn, info);
+    if (avBtn) {
+      avBtn.setAttribute('aria-label', effectiveSignedIn ? `Hesabım: ${info.name || info.email}` : 'Giriş yap');
+    }
+    if (menuBtn) menuBtn.hidden = effectiveSignedIn;
+    if (menuLbl) menuLbl.textContent = 'Giriş yap';
 
     if (!box) return;
     const status = $('#accStatus');
@@ -86,13 +139,21 @@
     const eForm = $('#accEmailForm');
     const outBtn = $('#accOut');
 
+    if (prof) {
+      prof.hidden = !signedIn;
+      if (signedIn && info) {
+        renderAvatar(sheetAv, info);
+        if (sheetName) sheetName.textContent = info.name || info.email || 'Hesap';
+        if (sheetEmail) {
+          sheetEmail.textContent = info.name && info.email ? info.email : '';
+          sheetEmail.hidden = !(info.name && info.email);
+        }
+      }
+    }
+
     if (status) {
-      if (signedIn) {
-        const label = currentUser.displayName || currentUser.email || 'Hesap';
-        status.textContent = currentUser.displayName && currentUser.email
-          ? `${currentUser.displayName} (${currentUser.email})`
-          : label;
-      } else {
+      status.hidden = signedIn;
+      if (!signedIn) {
         status.textContent = offline ? 'Misafir (çevrimdışı)' : 'Misafir';
       }
     }
@@ -460,7 +521,7 @@
         setBusy(true);
         try {
           stopUserSync();
-          writeCachedLabel('');
+          writeAccCache(null);
           if (fb && auth) await fb.authMod.signOut(auth);
           if (N && typeof N.googleSignOut === 'function') {
             try { N.googleSignOut(); } catch (e) {}

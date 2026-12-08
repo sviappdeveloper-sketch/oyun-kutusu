@@ -41,31 +41,38 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 </style>
 
 <style>
-#home{min-height:100dvh;align-items:center;padding:16px 18px 30px;gap:20px}
-#home .hbar{width:100%;max-width:440px;display:flex;justify-content:flex-end}
-.hlabel{width:100%;max-width:440px;position:relative;padding:24px 20px 22px;text-align:center;border-radius:6px;transform:rotate(-1deg)}
-.hlabel::before{content:"";position:absolute;inset:8px;border:2px solid var(--ink);outline:1px solid var(--ink);outline-offset:-6px;border-radius:4px;pointer-events:none}
-.hlabel svg{width:84px;height:84px;display:block;margin:0 auto 6px}
-.hlabel h1{font-size:clamp(56px,16vw,84px);color:var(--red)}
-.hlabel p{margin:6px 0 0;font-size:19px;color:var(--soft)}
-.menu{width:100%;max-width:440px;display:grid;gap:14px}
-.mbtn{display:flex;align-items:center;gap:14px;padding:12px 16px;border:2px solid var(--ink);border-radius:14px;text-align:left;background:var(--noise),var(--paper);box-shadow:4px 4px 0 var(--ink);transform:rotate(var(--r,0deg));transition:transform .12s,box-shadow .12s;min-height:84px}
+#home{min-height:100dvh;align-items:center;padding:12px 16px 18px;gap:12px}
+#home .hbar{width:100%;max-width:440px;display:flex;justify-content:flex-end;align-items:center;gap:10px}
+.avbtn{width:40px;height:40px;min-height:40px;border-radius:50%;border:2px solid var(--ink);background:var(--mustard);box-shadow:2px 2px 0 var(--ink);display:grid;place-items:center;overflow:hidden;padding:0;flex:none;font:22px/1 "Caveat Brush",cursive;color:var(--ink)}
+.avbtn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--ink)}
+.avbtn img{width:100%;height:100%;object-fit:cover;display:block}
+.avbtn svg{width:22px;height:22px}
+.hlabel{width:100%;max-width:440px;position:relative;padding:14px 16px;text-align:center;border-radius:6px;transform:rotate(-1deg)}
+.hlabel::before{content:"";position:absolute;inset:7px;border:2px solid var(--ink);outline:1px solid var(--ink);outline-offset:-5px;border-radius:4px;pointer-events:none}
+.hlabel svg{width:64px;height:64px;display:block;margin:0 auto 4px}
+.hlabel h1{font-size:clamp(40px,11vw,60px);color:var(--red)}
+.hlabel p{margin:4px 0 0;font-size:17px;color:var(--soft)}
+.menu{width:100%;max-width:440px;display:grid;gap:10px}
+.mbtn{display:flex;align-items:center;gap:12px;padding:8px 14px;border:2px solid var(--ink);border-radius:14px;text-align:left;background:var(--noise),var(--paper);box-shadow:4px 4px 0 var(--ink);transform:rotate(var(--r,0deg));transition:transform .12s,box-shadow .12s;min-height:64px}
 .mbtn:active{transform:translate(3px,3px) rotate(var(--r,0deg));box-shadow:1px 1px 0 var(--ink)}
-.mbtn .ic{width:58px;height:58px;flex:none;border-radius:12px;border:2px solid var(--ink);display:grid;place-items:center;background:radial-gradient(circle,rgba(43,36,32,.22) 1.2px,transparent 1.6px) 0 0/8px 8px,var(--c)}
-.mbtn .ic svg{width:38px;height:38px}
-.mbtn b{display:block;font:34px/1 "Caveat Brush",cursive;font-weight:400}
-.mbtn small{display:block;font-size:16.5px;color:var(--soft);line-height:1.2;margin-top:2px}
-.mbtn.main{background:var(--noise),var(--mustard);min-height:100px}
-@media(max-height:820px){.hlabel{padding:16px 18px 16px}.hlabel svg{width:60px;height:60px}.hlabel h1{font-size:clamp(48px,13vw,64px)}#home{gap:16px}}
-@media(max-height:700px){#home{padding:10px 16px 16px;gap:10px}.hlabel{padding:10px 16px}.hlabel h1{font-size:clamp(40px,11vw,52px)}.hlabel p{font-size:16px;margin-top:2px}.menu{gap:10px}.mbtn{min-height:68px;padding:8px 14px}.mbtn .ic{width:48px;height:48px}.mbtn b{font-size:28px}.mbtn.main{min-height:78px}.mbtn.main b{font-size:36px}}
-.mbtn-thin{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;padding:8px 16px;border:2px solid var(--ink);border-radius:12px;background:var(--noise),var(--paper);box-shadow:3px 3px 0 var(--ink);font-size:19px;color:var(--ink);transition:transform .12s,box-shadow .12s}
+.mbtn .ic{width:44px;height:44px;flex:none;border-radius:10px;border:2px solid var(--ink);display:grid;place-items:center;background:radial-gradient(circle,rgba(43,36,32,.22) 1.2px,transparent 1.6px) 0 0/8px 8px,var(--c)}
+.mbtn .ic svg{width:28px;height:28px}
+.mbtn b{display:block;font:27px/1 "Caveat Brush",cursive;font-weight:400}
+.mbtn small{display:block;font-size:15px;color:var(--soft);line-height:1.2;margin-top:2px}
+.mbtn.main{background:var(--noise),var(--mustard);min-height:76px;padding:10px 14px}
+.mbtn.main b{font-size:34px}.mbtn.main small{color:var(--ink);opacity:.75}
+.mbtn-thin{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;padding:6px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--noise),var(--paper);box-shadow:3px 3px 0 var(--ink);font-size:18px;color:var(--ink);transition:transform .12s,box-shadow .12s}
 .mbtn-thin:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
-.mbtn-thin svg{width:22px;height:22px;flex:none}
+.mbtn-thin svg{width:20px;height:20px;flex:none}
 .mbtn-thin span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mbtn.main b{font-size:44px}.mbtn.main small{color:var(--ink);opacity:.75}
+@media(max-height:680px){#home{padding:8px 14px 10px;gap:8px}.hlabel{padding:10px 14px}.hlabel h1{font-size:clamp(36px,10vw,46px)}.hlabel p{font-size:15px;margin-top:2px}.menu{gap:8px}.mbtn{min-height:58px;padding:6px 12px}.mbtn.main{min-height:68px;padding:8px 12px}.mbtn-thin{min-height:42px}}
+.accprof{display:flex;align-items:center;gap:14px;margin:6px 0 14px}
+.accav{width:64px;height:64px;border-radius:50%;border:2px solid var(--ink);background:var(--mustard);box-shadow:2px 2px 0 var(--ink);display:grid;place-items:center;overflow:hidden;flex:none;font:32px/1 "Caveat Brush",cursive;color:var(--ink)}
+.accav img{width:100%;height:100%;object-fit:cover;display:block}
+.accmeta{min-width:0}.accmeta b{display:block;font:26px/1.1 "Caveat Brush",cursive;font-weight:400;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accmeta small{display:block;font-size:16px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <section class="scr on kraft" id="home">
-  <div class="hbar"><button class="pbtn" id="openPlayers"><b id="pCount">0</b>Oyuncular</button></div>
+  <div class="hbar"><button class="pbtn" id="openPlayers"><b id="pCount">0</b>Oyuncular</button><button class="avbtn" id="accAvatarBtn" type="button" aria-label="Hesabım"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></button></div>
   <div class="hlabel paper">
     <h1>Oyun Kutusu</h1>
     <p>Sofrayı topla, kutuyu aç, oyun başlasın!<span id="gN" hidden></span></p>
@@ -246,6 +253,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
   <div class="grab"></div>
   <h2 id="accShT">Hesabım</h2>
   <div id="accBox">
+    <div class="accprof" id="accProfile" hidden><div class="accav" id="accSheetAv"></div><div class="accmeta"><b id="accSheetName"></b><small id="accSheetEmail"></small></div></div>
     <p id="accStatus">Misafir</p>
     <div class="picks"><button id="accGoogle" hidden>Google ile giriş</button><button id="accApple" hidden>Apple ile giriş</button><button id="accEmailToggle">E-posta ile giriş / kayıt</button><button id="accOut" hidden>Çıkış yap</button></div>
     <div class="accf" id="accEmailForm" hidden><input id="accEmail" type="email" placeholder="E-posta" autocomplete="email" aria-label="E-posta"><input id="accPass" type="password" placeholder="Şifre" autocomplete="current-password" aria-label="Şifre"><div class="picks"><button id="accEmailIn" type="button">Giriş yap</button><button id="accEmailUp" type="button">Kayıt ol</button><button id="accReset" type="button">Şifremi unuttum</button></div></div>
@@ -635,7 +643,7 @@ function drawChips(){$('#pCount').textContent=players.length;$('#chips').innerHT
 const sheet=on=>{$('#sheet').classList.toggle('on',on);$('#shade').classList.toggle('on',on||$('#accSheet').classList.contains('on'));if(on)setTimeout(()=>$('#nameIn').focus(),250)};
 const accSheet=(on,fromHash)=>{$('#accSheet').classList.toggle('on',on);$('#shade').classList.toggle('on',on||$('#sheet').classList.contains('on'));if(on){if(window.okAccount)window.okAccount.onOpen();if(!fromHash&&location.hash!=='#giris')location.hash='giris'}else if(!fromHash&&location.hash==='#giris'){suppress=true;history.back()}};
 $('#openPlayers').addEventListener('click',()=>sheet(true));$('#doneP').addEventListener('click',()=>sheet(false));
-$('#accMenuBtn').addEventListener('click',()=>accSheet(true));$('#closeAcc').addEventListener('click',()=>accSheet(false));
+$('#accMenuBtn').addEventListener('click',()=>accSheet(true));$('#accAvatarBtn').addEventListener('click',()=>accSheet(true));$('#closeAcc').addEventListener('click',()=>accSheet(false));
 $('#shade').addEventListener('click',()=>{if($('#sheet').classList.contains('on'))sheet(false);if($('#accSheet').classList.contains('on'))accSheet(false)});
 $('#addForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#nameIn').value.trim();if(v&&players.length<20&&!players.includes(v)){players.push(v);save();drawChips()}$('#nameIn').value='';$('#nameIn').focus()});
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){players.splice(+b.dataset.rm,1);save();drawChips()}});
