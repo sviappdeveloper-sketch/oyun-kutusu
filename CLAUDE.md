@@ -15,7 +15,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 ## Bekleyen işler
 - Firebase: proje `oyun-kutusu-sviapp` (Spark), RTDB europe-west1 (kilitli kurallar), Android/iOS/Web uygulamaları kayıtlı (PR #14).
 - Sahibin yapacakları: Firebase'de Anonymous, Email/Password, Google, Apple sağlayıcılarını açmak; AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
-- Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (adımlar yazıldı, hazır), #9 çevrimiçi oda altyapısı, #10 gizli rol oyunları çevrimiçi, #11 oylama/cevap oyunları çevrimiçi, #12 çevrimiçi Kızma Birader (#9–#12 Firebase projesine ve PR #8'e bağlı).
+- Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı, #10 gizli rol oyunları çevrimiçi, #11 oylama/cevap oyunları çevrimiçi, #12 çevrimiçi Kızma Birader (#9–#12 Firebase projesine ve PR #8'e bağlı).
 
 ## Son işlemler
 - 2026-12-08: Depo açıldı, ilk commit (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html). Issue #1–#4 açıldı.
@@ -24,3 +24,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: PR #7 (#3 iOS sarmalayıcı, özel şema oyunkutusu://, codemagic ios-simulator-debug) incelendi, birleştirildi. Henüz derlenmedi: Codemagic'e depo bağlanınca ilk simülatör derlemesi kontrol edilecek. Sıradaki: #4 giriş (Firebase projesi bekleniyor).
 - 2026-12-08: Kızma Birader, 41 oyun için detaylı anlatım, kart yazısı sığdırma eklendi (artifact + PR #8; sahibin açık talimatıyla birleştirildi, APK run 47942911947). Telefonlar arası oyun planı ARCHITECTURE.md'ye yazıldı, issue #9–#12 açıldı.
 - 2026-12-08: #13 (PR #14) Firebase kurulumu incelendi, birleştirildi. #4 ve #9 issue'ları proje bilgileriyle güncellendi. Kurallar her zaman mimar incelemesinden sonra deploy edilecek.
+- 2026-12-08: PR #15 (#4 giriş) incelendi, birleştirildi. APK run 47949727900 / artefakt 16117163742. database.rules.json (/users/$uid sahibine açık) henüz deploy edilmedi, sahibin onayı bekleniyor. Release keystore SHA'sı Play öncesi eklenecek. Sıradaki: #9.
