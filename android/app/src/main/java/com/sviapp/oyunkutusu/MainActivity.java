@@ -10,7 +10,6 @@ import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebBackForwardList;
 import android.webkit.WebChromeClient;
@@ -18,8 +17,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
 import androidx.credentials.ClearCredentialStateRequest;
 import androidx.credentials.Credential;
@@ -57,26 +54,13 @@ public class MainActivity extends Activity {
 
         int kraftColor = Color.parseColor("#c9a26b");
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(kraftColor);
-
         webView = new WebView(this);
         webView.setBackgroundColor(kraftColor);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
-        FrameLayout bannerContainer = new FrameLayout(this);
-        bannerContainer.setBackgroundColor(kraftColor);
-        bannerContainer.setVisibility(View.GONE);
-
-        root.addView(webView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        root.addView(bannerContainer, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
         adManager = new AdManager(
                 this,
-                bannerContainer,
+                null,
                 getString(R.string.ad_banner),
                 getString(R.string.ad_interstitial),
                 getString(R.string.ad_rewarded),
@@ -113,7 +97,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(root);
+        setContentView(webView);
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
@@ -226,9 +210,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void showBanner(boolean show) {
-            if (adManager != null) {
-                adManager.showBanner(show);
-            }
+            // Kept as a no-op for bridge compatibility; banner ads are disabled.
         }
 
         @JavascriptInterface

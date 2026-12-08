@@ -45,6 +45,9 @@ public class AdManager {
         void onAdEvent(String json);
     }
 
+    /** Banner ads are optional and disabled by default. Set to true to enable. */
+    public static final boolean ENABLE_BANNER = false;
+
     private static final String PREFS_NAME = "svi_ad_manager";
     private static final String KEY_AD_FREE_UNTIL = "ad_free_until";
     private static final String KEY_REWARD_COUNT = "reward_count";
@@ -160,8 +163,11 @@ public class AdManager {
         }).start();
     }
 
-    /** Shows or hides the menu banner; always hidden while ad-free. */
+    /** Shows or hides the menu banner; no-op while {@link #ENABLE_BANNER} is false or ad-free. */
     public void showBanner(boolean show) {
+        if (!ENABLE_BANNER) {
+            return;
+        }
         mainHandler.post(() -> {
             if (destroyed) {
                 return;
@@ -334,7 +340,7 @@ public class AdManager {
     }
 
     private void updateBannerVisibility() {
-        if (destroyed || bannerContainer == null) {
+        if (!ENABLE_BANNER || destroyed || bannerContainer == null) {
             return;
         }
         boolean shouldShow = bannerRequested && !isAdFree() && adsInitialized.get();
