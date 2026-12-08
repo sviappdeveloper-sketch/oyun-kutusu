@@ -55,8 +55,29 @@
     }
   }
 
+  const ACC_LABEL_KEY = 'ok-acc-label';
+  const readCachedLabel = () => { try { return localStorage.getItem(ACC_LABEL_KEY) || ''; } catch (e) { return ''; } };
+  const writeCachedLabel = v => { try { if (v) localStorage.setItem(ACC_LABEL_KEY, v); else localStorage.removeItem(ACC_LABEL_KEY); } catch (e) {} };
+
   function renderUI() {
     const box = $('#accBox');
+    const menuLbl = $('#accMenuLbl');
+    const signedIn = !!(currentUser && !currentUser.isAnonymous);
+
+    if (menuLbl) {
+      if (signedIn) {
+        const shortName = currentUser.displayName || currentUser.email || 'Hesap';
+        writeCachedLabel(shortName);
+        menuLbl.textContent = `Hesabım · ${shortName}`;
+      } else if (fb) {
+        writeCachedLabel('');
+        menuLbl.textContent = 'Giriş yap';
+      } else {
+        const cached = readCachedLabel();
+        menuLbl.textContent = cached ? `Hesabım · ${cached}` : 'Giriş yap';
+      }
+    }
+
     if (!box) return;
     const status = $('#accStatus');
     const gBtn = $('#accGoogle');
@@ -65,7 +86,6 @@
     const eForm = $('#accEmailForm');
     const outBtn = $('#accOut');
 
-    const signedIn = !!(currentUser && !currentUser.isAnonymous);
     if (status) {
       if (signedIn) {
         const label = currentUser.displayName || currentUser.email || 'Hesap';
@@ -440,6 +460,7 @@
         setBusy(true);
         try {
           stopUserSync();
+          writeCachedLabel('');
           if (fb && auth) await fb.authMod.signOut(auth);
           if (N && typeof N.googleSignOut === 'function') {
             try { N.googleSignOut(); } catch (e) {}
