@@ -2,53 +2,61 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
-    <!-- Back cream paper card (slightly tilted) -->
+    android:viewportWidth="120"
+    android:viewportHeight="120">
     <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-9"
-        android:translateX="-3"
-        android:translateY="1">
+        android:pivotX="60"
+        android:pivotY="70"
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:translateY="-8">
+        <!-- Base bar -->
         <path
-            android:fillColor="#FBF3DF"
+            android:fillColor="#C39A62"
             android:strokeColor="#2B2420"
-            android:strokeWidth="2.4"
-            android:pathData="M37,26 L71,26 Q75,26 75,30 L75,78 Q75,82 71,82 L37,82 Q33,82 33,78 L33,30 Q33,26 37,26 Z" />
-    </group>
-
-    <!-- Front dark brown vintage card -->
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="5"
-        android:translateX="2"
-        android:translateY="0">
-        <!-- Card body -->
+            android:strokeWidth="2.5"
+            android:pathData="M15,86 L105,86 A5,5 0 0,1 110,91 A5,5 0 0,1 105,96 L15,96 A5,5 0 0,1 10,91 A5,5 0 0,1 15,86 Z" />
+        <!-- Four pawns -->
         <path
-            android:fillColor="#2B2420"
-            android:pathData="M36,26 L72,26 Q76,26 76,30 L76,78 Q76,82 72,82 L36,82 Q32,82 32,78 L32,30 Q32,26 36,26 Z" />
-        <!-- Inner cream frame -->
+            android:fillColor="#B5473B"
+            android:strokeColor="#2B2420"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round"
+            android:pathData="M16,86 q2,-22 9,-28 a9,9 0 1,1 6,0 q7,6 9,28 z" />
         <path
-            android:fillColor="#00000000"
-            android:strokeColor="#FBF3DF"
-            android:strokeWidth="1.8"
-            android:pathData="M39,31 L69,31 Q71,31 71,33 L71,75 Q71,77 69,77 L39,77 Q37,77 37,75 L37,33 Q37,31 39,31 Z" />
-        <!-- Center vintage diamond emblem -->
+            android:fillColor="#3F6E8C"
+            android:strokeColor="#2B2420"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round"
+            android:pathData="M38,86 q2,-26 10,-33 a10,10 0 1,1 7,0 q8,7 10,33 z" />
         <path
-            android:fillColor="#FBF3DF"
-            android:pathData="M54,41 L64,54 L54,67 L44,54 Z" />
+            android:fillColor="#D9A33A"
+            android:strokeColor="#2B2420"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round"
+            android:pathData="M62,86 q2,-26 10,-33 a10,10 0 1,1 7,0 q8,7 10,33 z" />
         <path
-            android:fillColor="#C9A26B"
-            android:pathData="M54,47 L59.5,54 L54,61 L48.5,54 Z" />
-        <!-- Corner pips -->
+            android:fillColor="#6B3D6E"
+            android:strokeColor="#2B2420"
+            android:strokeWidth="2.5"
+            android:strokeLineJoin="round"
+            android:pathData="M84,86 q2,-22 9,-28 a9,9 0 1,1 6,0 q7,6 9,28 z" />
+        <!-- Specular highlights -->
         <path
-            android:fillColor="#FBF3DF"
-            android:pathData="M42.5,35.5 L44.5,38 L42.5,40.5 L40.5,38 Z" />
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.6"
+            android:pathData="M24,48 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 Z" />
         <path
-            android:fillColor="#FBF3DF"
-            android:pathData="M65.5,67.5 L67.5,70 L65.5,72.5 L63.5,70 Z" />
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.6"
+            android:pathData="M46.8,42 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.6"
+            android:pathData="M70.8,42 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillAlpha="0.6"
+            android:pathData="M94,48 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0 Z" />
     </group>
 </vector>
