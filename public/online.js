@@ -827,6 +827,280 @@
       list.forEach(id => gameHandlers.set(id, handler));
       if (roomCode) renderLobby();
     },
+    /**
+     * Generic "question -> answers -> (optional extra step) -> reveal -> scoreboard"
+     * round component for voting and answer games (#11).
+     */
+    registerRoundGame(id, spec) {
+      const hostRounds = new Map(); // roundId -> { secret, submissions, extra, deadline }
+      const drafts = new Map(); // roundId -> local draft object
+      let renderedSig = '';
+
+      const makeId = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const nameOf = (st, uid) => (st && st.names && st.names[uid]) || 'Oyuncu';
+
+      function getDraft(roundId) {
+        if (!drafts.has(roundId)) drafts.set(roundId, {});
+        return drafts.get(roundId);
+      }
+
+      async function beginRound(ctx, prevScores, prevUsed, prevRoundNum) {
+        const ps = ctx.players;
+        const order = ps.map(p => p.uid);
+        const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
+        const scores = {};
+        order.forEach(uid => { scores[uid] = (prevScores && typeof prevScores[uid] === 'number') ? prevScores[uid] : 0; });
+        const roundId = makeId();
+        const roundNum = (prevRoundNum || 0) + 1;
+        const used = Array.isArray(prevUsed) ? prevUsed.slice() : [];
+        const built = spec.createRound(ctx, { order, names, used, roundNum });
+        const deadline = spec.timerSec ? Date.now() + spec.timerSec * 1000 : 0;
+        hostRounds.set(roundId, {
+          secret: built.secret || {},
+          submissions: {},
+          votes: {},
+          vetoes: {},
+          deadline,
+        });
+        await ctx.clearInputs();
+        if (built.secrets) await ctx.setSecrets(built.secrets);
+        await ctx.setState({
+          type: id,
+          roundId,
+          roundNum,
+          step: 'answer',
+          order,
+          names,
+          scores,
+          used: built.used || used,
+          prompt: built.prompt,
+          deadline,
+          answeredCount: 0,
+        });
+      }
+
+      function renderScoreboard(ctx, st) {
+        if (!spec.scored) return '';
+        const list = (st.order || [])
+          .map(uid => ({ uid, name: nameOf(st, uid), pts: (st.scores && st.scores[uid]) || 0 }))
+          .sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
+        return `<h3 style="margin-top:16px;font-size:26px">Puan Tablosu</h3><ul class="oda-sb">${list.map((x, idx) => `<li><span>${idx + 1}. ${ctx.esc(x.name)}</span><b>${x.pts}</b></li>`).join('')}</ul>`;
+      }
+
+      function updateInPlace(ctx, st) {
+        const root = ctx.container;
+        if (!root) return;
+        const tmEl = root.querySelector('#odaQTimer');
+        if (tmEl && st.deadline) {
+          const left = Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000));
+          tmEl.textContent = left > 0 ? `${left} sn` : 'Süre doldu!';
+          if (left <= 0) {
+            root.querySelectorAll('[data-q-lock]').forEach(el => { el.disabled = true; });
+          }
+        }
+        const cntEl = root.querySelector('#odaQCount');
+        if (cntEl) {
+          if (st.step === 'answer') {
+            cntEl.textContent = `Cevaplayanlar: ${st.answeredCount || 0} / ${(st.order || []).length}`;
+          } else if (st.step === 'vote') {
+            cntEl.textContent = `Oy verenler: ${st.votedCount || 0} / ${(st.order || []).length}`;
+          }
+        }
+      }
+
+      function recordHostInput(ctx, uid, inp) {
+        const st = ctx.state;
+        if (!st || st.type !== id || !inp || inp.roundId !== st.roundId) return;
+        const hr = hostRounds.get(st.roundId);
+        if (!hr) return;
+        const now = Date.now();
+
+        if (st.step === 'answer' && inp.step === 'answer') {
+          // Enforce timer deadline strictly on host clock
+          if (hr.deadline && now > hr.deadline) return;
+          if (spec.lockFirstAnswer && hr.submissions[uid]) return;
+          hr.submissions[uid] = { value: inp.value, receivedAt: now };
+          const cnt = Object.keys(hr.submissions).length;
+          if (cnt !== st.answeredCount) {
+            ctx.patchState({ answeredCount: cnt }).catch(() => {});
+          }
+        } else if (st.step === 'vote' && inp.step === 'vote') {
+          hr.votes[uid] = { value: inp.value, receivedAt: now };
+          const cnt = Object.keys(hr.votes).length;
+          if (cnt !== st.votedCount) {
+            ctx.patchState({ votedCount: cnt }).catch(() => {});
+          }
+        } else if (st.step === 'veto' && inp.step === 'veto') {
+          hr.vetoes[uid] = inp.value || {};
+          // Recompute public veto counts so everyone sees live majority status
+          const vetoCounts = {};
+          Object.values(hr.vetoes).forEach(map => {
+            Object.entries(map || {}).forEach(([k, on]) => {
+              if (on) vetoCounts[k] = (vetoCounts[k] || 0) + 1;
+            });
+          });
+          ctx.patchState({ vetoCounts }).catch(() => {});
+        }
+      }
+
+      const handler = {
+        minPlayers: spec.minPlayers || 2,
+        maxPlayers: spec.maxPlayers || MAX_PLAYERS,
+        async start(ctx) {
+          renderedSig = '';
+          await beginRound(ctx, {}, [], 0);
+        },
+        onHostInput(ctx, uid, inp) {
+          recordHostInput(ctx, uid, inp);
+        },
+        onTick(ctx) {
+          const st = ctx.state;
+          if (st && st.type === id) updateInPlace(ctx, st);
+        },
+        render(ctx) {
+          const st = ctx.state;
+          if (!st || st.type !== id) {
+            renderedSig = '';
+            ctx.container.innerHTML = '<div class="box paper"><h3>Hazırlanıyor…</h3></div>';
+            return;
+          }
+          const myIn = ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === st.step ? ctx.myInput : null;
+          const myKey = myIn ? JSON.stringify(myIn.value) : '';
+          const secKey = ctx.secret && ctx.secret.ownAnswerId ? ctx.secret.ownAnswerId : '';
+          const vetoSig = st.step === 'veto' ? JSON.stringify(st.vetoCounts || {}) : '';
+          const sig = `${st.roundId}|${st.step}|${ctx.isHost ? 'H' : 'G'}|${myKey}|${secKey}|${vetoSig}`;
+
+          // Preserve focused inputs during answer/vote steps when only counts change
+          if (sig === renderedSig && (st.step === 'answer' || st.step === 'vote')) {
+            updateInPlace(ctx, st);
+            return;
+          }
+          renderedSig = sig;
+
+          const title = ctx.game ? ctx.game.t : id;
+          const expired = !!(st.deadline && Date.now() > st.deadline);
+          const draft = getDraft(st.roundId);
+          let html = '';
+
+          if (st.step === 'answer') {
+            const tmHtml = st.deadline
+              ? `<div class="oda-tm" id="odaQTimer">${expired ? 'Süre doldu!' : `${Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000))} sn`}</div>`
+              : '';
+            const body = spec.renderAnswer(ctx, st, { myIn, expired, draft });
+            const hostBtnLabel = spec.nextAfterAnswerLabel || 'Cevapları göster';
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1}</p><h3>${ctx.esc(title)}</h3>${tmHtml}${body}<p id="odaQCount" style="margin-top:10px">Cevaplayanlar: ${st.answeredCount || 0} / ${(st.order || []).length}</p>${ctx.isHost ? `<div class="picks" style="margin-top:10px"><button type="button" data-q-act="advance" style="--c:#d9a33a">${ctx.esc(hostBtnLabel)}</button></div>` : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'vote' && typeof spec.renderVote === 'function') {
+            const body = spec.renderVote(ctx, st, { myIn });
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Oylama</p><h3>${ctx.esc(title)}</h3>${body}<p id="odaQCount" style="margin-top:10px">Oy verenler: ${st.votedCount || 0} / ${(st.order || []).length}</p>${ctx.isHost ? '<div class="picks" style="margin-top:10px"><button type="button" data-q-act="finish-vote" style="--c:#d9a33a">Sonucu göster</button></div>' : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'veto' && typeof spec.renderVeto === 'function') {
+            const body = spec.renderVeto(ctx, st, { myIn });
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Kontrol ve Veto</p><h3>${ctx.esc(title)}</h3>${body}${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-q-act="finish-veto" style="--c:#d9a33a">Puanları hesapla</button></div>' : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'reveal') {
+            const body = spec.renderReveal(ctx, st);
+            const sb = renderScoreboard(ctx, st);
+            const nav = ctx.isHost
+              ? '<div class="picks" style="margin-top:14px"><button type="button" data-q-act="next" style="--c:#d9a33a">Sonraki</button><button type="button" data-q-act="lobby">Lobiye dön</button></div>'
+              : '<p class="oda-wait">Ev sahibi bekleniyor</p>';
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Sonuç</p><h3>${ctx.esc(title)}</h3>${body}${sb}${nav}</div>`;
+          }
+
+          ctx.container.innerHTML = html;
+
+          const sendAnswer = value => {
+            if (st.deadline && Date.now() > st.deadline) {
+              ctx.toast('Süre doldu!');
+              return;
+            }
+            ctx.sendInput({ roundId: st.roundId, step: 'answer', value });
+          };
+
+          const collectSubs = () => {
+            const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, votes: {}, vetoes: {}, deadline: st.deadline };
+            // Also pick up any in-time inputs currently in ctx.inputs not yet captured
+            for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+              if (!inp || inp.roundId !== st.roundId || inp.step !== 'answer') continue;
+              if (hr.submissions[uid]) continue;
+              const ts = typeof inp.ts === 'number' ? inp.ts : Date.now();
+              if (hr.deadline && ts > hr.deadline) continue;
+              hr.submissions[uid] = { value: inp.value, receivedAt: ts };
+            }
+            return hr;
+          };
+
+          const finishToReveal = async (hr, extraArg) => {
+            const scored = spec.scoreRound(ctx, st, hr, extraArg);
+            const nextScores = { ...(st.scores || {}) };
+            Object.entries(scored.deltas || {}).forEach(([uid, pts]) => {
+              nextScores[uid] = (nextScores[uid] || 0) + pts;
+            });
+            await ctx.clearInputs();
+            await ctx.setState({
+              ...st,
+              step: 'reveal',
+              scores: nextScores,
+              reveal: scored.reveal,
+            });
+          };
+
+          ctx.container.oninput = e => {
+            if (typeof spec.onInputChange === 'function') {
+              spec.onInputChange(e, draft);
+            }
+          };
+
+          ctx.container.onclick = async e => {
+            const btn = e.target.closest('[data-q-act]');
+            if (!btn) return;
+            const act = btn.dataset.qAct;
+            const val = btn.dataset.qVal || '';
+
+            if (act === 'lobby' && ctx.isHost) {
+              await ctx.returnToLobby();
+              return;
+            }
+            if (act === 'next' && ctx.isHost) {
+              await beginRound(ctx, st.scores, st.used, st.roundNum);
+              return;
+            }
+            if (act === 'advance' && ctx.isHost) {
+              const hr = collectSubs();
+              if (typeof spec.afterAnswer === 'function') {
+                await spec.afterAnswer(ctx, st, hr);
+              } else {
+                await finishToReveal(hr);
+              }
+              return;
+            }
+            if (act === 'finish-vote' && ctx.isHost) {
+              const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, votes: {} };
+              for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+                if (inp && inp.roundId === st.roundId && inp.step === 'vote' && !hr.votes[uid]) {
+                  hr.votes[uid] = { value: inp.value, receivedAt: inp.ts || Date.now() };
+                }
+              }
+              await finishToReveal(hr, hr.votes);
+              return;
+            }
+            if (act === 'finish-veto' && ctx.isHost) {
+              const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, vetoes: {} };
+              for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+                if (inp && inp.roundId === st.roundId && inp.step === 'veto') {
+                  hr.vetoes[uid] = inp.value || {};
+                }
+              }
+              await finishToReveal(hr, hr.vetoes);
+              return;
+            }
+            if (typeof spec.onAction === 'function') {
+              spec.onAction(ctx, st, { act, val, btn, draft, sendAnswer });
+            }
+          };
+        },
+      };
+
+      gameHandlers.set(id, handler);
+      if (roomCode) renderLobby();
+    },
     isInRoom: () => !!roomCode,
     leave: leaveRoom,
   };
