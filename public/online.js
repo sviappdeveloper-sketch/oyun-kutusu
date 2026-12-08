@@ -22,12 +22,29 @@
   let roomCode = null;
   let roomMeta = null;
   let roomPlayers = {};
+  let roomState = null;
+  let mySecret = null;
+  let roomInputs = {};
+  let inputUnsubs = new Map();
   let unsubs = [];
   let onDiscRef = null;
   let transferTimer = null;
+  let tickTimer = null;
   let busy = false;
   let leaving = false;
   let seenSelfInRoom = false;
+  const gameHandlers = new Map();
+
+  const rnd = n => Math.floor(Math.random() * n);
+  const pick = a => a[rnd(a.length)];
+  const shuffle = a => {
+    const out = a.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = rnd(i + 1);
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
 
   function cleanCode(raw) {
     return String(raw || '')
@@ -62,32 +79,11 @@
   }
 
   async function ensureFirebaseUser() {
-    if (!window.okAccount || typeof window.okAccount.ensureReady !== 'function') {
+    if (!window.okAccount || typeof window.okAccount.ensureUser !== 'function') {
       throw new Error('Firebase yükleyici bulunamadı');
     }
     fb = await window.okAccount.ensureReady();
-    const { auth, authMod } = fb;
-    if (auth.currentUser) {
-      myUid = auth.currentUser.uid;
-      return myUid;
-    }
-    // Wait briefly for persisted session or sign in anonymously
-    const user = await new Promise((resolve, reject) => {
-      let settled = false;
-      const done = (fn, val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(t);
-        if (unsub) unsub();
-        fn(val);
-      };
-      const t = setTimeout(() => {
-        authMod.signInAnonymously(auth).then(r => done(resolve, r.user)).catch(e => done(reject, e));
-      }, 600);
-      const unsub = authMod.onAuthStateChanged(auth, u => {
-        if (u) done(resolve, u);
-      });
-    });
+    const user = await window.okAccount.ensureUser();
     myUid = user.uid;
     return myUid;
   }
@@ -112,8 +108,23 @@
     }
   }
 
+  function clearTickTimer() {
+    if (tickTimer) {
+      clearInterval(tickTimer);
+      tickTimer = null;
+    }
+  }
+
+  function detachInputListeners() {
+    inputUnsubs.forEach(fn => { try { fn(); } catch (e) {} });
+    inputUnsubs.clear();
+    roomInputs = {};
+  }
+
   function detachRoomListeners() {
     clearTransferTimer();
+    clearTickTimer();
+    detachInputListeners();
     unsubs.forEach(fn => { try { fn(); } catch (e) {} });
     unsubs = [];
     if (onDiscRef) {
@@ -175,34 +186,236 @@
     return ONLINE_GAME_IDS.map(id => byId.get(id)).filter(Boolean);
   }
 
+  function isHostNow() {
+    return !!(roomCode && roomMeta && myUid && roomMeta.host === myUid);
+  }
+
+  function activeHandler() {
+    const gid = roomMeta && roomMeta.game;
+    return gid ? gameHandlers.get(gid) || null : null;
+  }
+
+  function buildCtx() {
+    const gid = (roomMeta && roomMeta.game) || '';
+    const game = getOnlineGames().find(x => x.id === gid) || null;
+    const isHost = isHostNow();
+    const players = sortedPlayers();
+    const container = $('#odaPlay');
+    return {
+      code: roomCode,
+      myUid,
+      isHost,
+      meta: roomMeta,
+      gameId: gid,
+      game,
+      players,
+      playerMap: roomPlayers,
+      state: roomState,
+      secret: mySecret,
+      myInput: myUid ? (roomInputs[myUid] || null) : null,
+      inputs: roomInputs,
+      content: window.okStore && window.okStore.getContent ? window.okStore.getContent() : {},
+      container,
+      esc,
+      toast,
+      rnd,
+      pick,
+      shuffle,
+      async setState(nextState) {
+        if (!isHostNow() || !fb || !roomCode) return;
+        const { ref, set, update } = fb.dbMod;
+        await set(ref(fb.db, `rooms/${roomCode}/state`), nextState);
+        await update(ref(fb.db, `rooms/${roomCode}/meta`), { updatedAt: Date.now() }).catch(() => {});
+      },
+      async patchState(partial) {
+        if (!isHostNow() || !fb || !roomCode) return;
+        const { ref, update } = fb.dbMod;
+        await update(ref(fb.db, `rooms/${roomCode}/state`), partial);
+      },
+      async setSecrets(map) {
+        if (!isHostNow() || !fb || !roomCode) return;
+        const { ref, set } = fb.dbMod;
+        const entries = Object.entries(map || {});
+        await Promise.all(entries.map(([uid, val]) => set(ref(fb.db, `rooms/${roomCode}/secret/${uid}`), val)));
+      },
+      async setSecretFor(uid, val) {
+        if (!isHostNow() || !fb || !roomCode || !uid) return;
+        const { ref, set } = fb.dbMod;
+        await set(ref(fb.db, `rooms/${roomCode}/secret/${uid}`), val);
+      },
+      async clearInputs(uids) {
+        if (!isHostNow() || !fb || !roomCode) return;
+        const { ref, set } = fb.dbMod;
+        const list = Array.isArray(uids) ? uids : Object.keys(roomPlayers || {});
+        await Promise.all(list.map(uid => set(ref(fb.db, `rooms/${roomCode}/input/${uid}`), null).catch(() => {})));
+      },
+      async sendInput(val) {
+        if (!fb || !roomCode || !myUid) return;
+        const { ref, set } = fb.dbMod;
+        const payload = val && typeof val === 'object' ? { ...val, ts: Date.now() } : val;
+        await set(ref(fb.db, `rooms/${roomCode}/input/${myUid}`), payload);
+      },
+      async startRound() {
+        await startGame();
+      },
+      async returnToLobby() {
+        await returnToLobby();
+      },
+    };
+  }
+
+  function syncInputListeners() {
+    if (!roomCode || !fb || !myUid) {
+      detachInputListeners();
+      return;
+    }
+    const wanted = new Set();
+    if (roomPlayers[myUid]) wanted.add(myUid);
+    if (isHostNow()) {
+      Object.keys(roomPlayers || {}).forEach(uid => wanted.add(uid));
+    }
+    // Unsubscribe removed or no-longer-allowed UIDs
+    for (const [uid, unsub] of inputUnsubs.entries()) {
+      if (!wanted.has(uid)) {
+        try { unsub(); } catch (e) {}
+        inputUnsubs.delete(uid);
+        delete roomInputs[uid];
+      }
+    }
+    const { ref, onValue } = fb.dbMod;
+    for (const uid of wanted) {
+      if (inputUnsubs.has(uid)) continue;
+      const inRef = ref(fb.db, `rooms/${roomCode}/input/${uid}`);
+      const unsub = onValue(inRef, snap => {
+        if (snap.exists()) roomInputs[uid] = snap.val();
+        else delete roomInputs[uid];
+        const h = activeHandler();
+        if (roomMeta && roomMeta.phase === 'play' && h) {
+          const ctx = buildCtx();
+          if (isHostNow() && typeof h.onHostInput === 'function') {
+            try { h.onHostInput(ctx, uid, roomInputs[uid] || null); } catch (e) {}
+          }
+          renderPlay();
+        }
+      }, () => {});
+      inputUnsubs.set(uid, unsub);
+    }
+  }
+
+  function ensurePlayTick() {
+    const active = !!(roomCode && roomMeta && roomMeta.phase === 'play');
+    if (!active) {
+      clearTickTimer();
+      return;
+    }
+    if (tickTimer) return;
+    tickTimer = setInterval(() => {
+      if (!roomCode || !roomMeta || roomMeta.phase !== 'play') {
+        clearTickTimer();
+        return;
+      }
+      const h = activeHandler();
+      if (!h) return;
+      const ctx = buildCtx();
+      if (typeof h.onTick === 'function') {
+        try { h.onTick(ctx); } catch (e) {}
+      }
+      if (isHostNow() && typeof h.onHostTick === 'function') {
+        try { h.onHostTick(ctx); } catch (e) {}
+      }
+    }, 1000);
+  }
+
+  function renderPlay() {
+    const playEl = $('#odaPlay');
+    if (!playEl) return;
+    if (!roomCode || !roomMeta || roomMeta.phase !== 'play') {
+      playEl.hidden = true;
+      playEl.innerHTML = '';
+      clearTickTimer();
+      return;
+    }
+    playEl.hidden = false;
+    ensurePlayTick();
+    const h = activeHandler();
+    if (!h || typeof h.render !== 'function') {
+      playEl.innerHTML = `<div class="box paper"><h3>Oyun yüklenemedi</h3><p>Bu oyun çevrimiçi modda henüz hazır değil.</p>${isHostNow() ? '<div class="picks" style="margin-top:12px"><button type="button" data-oda-act="lobby">Lobiye dön</button></div>' : ''}</div>`;
+      return;
+    }
+    const ctx = buildCtx();
+    try {
+      h.render(ctx);
+    } catch (e) {
+      playEl.innerHTML = `<div class="box paper"><h3>Bir hata oluştu</h3><p>Turu yeniden başlatabilirsin.</p>${isHostNow() ? '<div class="picks" style="margin-top:12px"><button type="button" data-oda-act="lobby">Lobiye dön</button></div>' : ''}</div>`;
+    }
+  }
+
   function renderLobby() {
     const entryEl = $('#odaEntry');
     const lobbyEl = $('#odaLobby');
     const introEl = $('#odaIntro');
+    const playEl = $('#odaPlay');
     if (!entryEl || !lobbyEl || !introEl) return;
 
     if (!roomCode) {
       entryEl.hidden = false;
       lobbyEl.hidden = true;
       introEl.hidden = true;
+      if (playEl) { playEl.hidden = true; playEl.innerHTML = ''; }
+      clearTickTimer();
       return;
     }
 
     entryEl.hidden = true;
-    const isHost = !!(roomMeta && roomMeta.host === myUid);
+    const isHost = isHostNow();
     const phase = (roomMeta && roomMeta.phase) || 'lobby';
     const gameId = (roomMeta && roomMeta.game) || '';
+
+    if (phase === 'play' && gameId) {
+      lobbyEl.hidden = true;
+      introEl.hidden = true;
+      renderPlay();
+      return;
+    }
+
+    if (playEl) { playEl.hidden = true; playEl.innerHTML = ''; }
+    clearTickTimer();
 
     if (phase === 'intro' && gameId) {
       lobbyEl.hidden = true;
       introEl.hidden = false;
       const g = getOnlineGames().find(x => x.id === gameId);
+      const h = gameHandlers.get(gameId);
+      const minP = h && h.minPlayers ? h.minPlayers : 2;
+      const maxP = h && h.maxPlayers ? h.maxPlayers : MAX_PLAYERS;
+      const pCount = sortedPlayers().length;
       $('#odaIntroCat').textContent = g ? `${g.cat[0]} · ${g.p} · ${g.m}` : '';
       $('#odaIntroTitle').textContent = g ? g.t : gameId;
       $('#odaIntroHow').textContent = g ? g.how : '';
-      $('#odaIntroNote').textContent = isHost
-        ? 'Tüm telefonlarda oyun kural kartı açık. Çevrimiçi oynanış sonraki sürümde eklenecek.'
-        : 'Kurucu oyunu seçti; kuralı oku ve hazırlan.';
+      const startBtn = $('#odaStartGameBtn');
+      if (h) {
+        const enough = pCount >= minP && pCount <= maxP;
+        if (isHost) {
+          if (pCount < minP) {
+            $('#odaIntroNote').textContent = `Bu oyun için en az ${minP} oyuncu gerekiyor (şu an ${pCount}).`;
+          } else if (pCount > maxP) {
+            $('#odaIntroNote').textContent = `Bu oyun en fazla ${maxP} kişiyle oynanır (şu an ${pCount}).`;
+          } else {
+            $('#odaIntroNote').textContent = `Odada ${pCount} oyuncu hazır. Başlattığında herkes kendi telefonundan oynar.`;
+          }
+        } else {
+          $('#odaIntroNote').textContent = 'Kurucu oyunu seçti; başlamasını bekliyorsun.';
+        }
+        if (startBtn) {
+          startBtn.hidden = !isHost;
+          startBtn.disabled = !enough;
+        }
+      } else {
+        $('#odaIntroNote').textContent = isHost
+          ? 'Tüm telefonlarda oyun kural kartı açık. Bu oyunun çevrimiçi oynanışı sonraki sürümde eklenecek.'
+          : 'Kurucu oyunu seçti; kuralı oku ve hazırlan.';
+        if (startBtn) startBtn.hidden = true;
+      }
       $('#odaBackLobbyBtn').hidden = !isHost;
       return;
     }
@@ -244,10 +457,15 @@
   function subscribeRoom(code) {
     detachRoomListeners();
     seenSelfInRoom = false;
+    roomState = null;
+    mySecret = null;
+    roomInputs = {};
     const { ref, onValue, onDisconnect, set } = fb.dbMod;
 
     const metaRef = ref(fb.db, `rooms/${code}/meta`);
     const playersRef = ref(fb.db, `rooms/${code}/players`);
+    const stateRef = ref(fb.db, `rooms/${code}/state`);
+    const mySecretRef = ref(fb.db, `rooms/${code}/secret/${myUid}`);
     const myOnlineRef = ref(fb.db, `rooms/${code}/players/${myUid}/online`);
     const connRef = ref(fb.db, '.info/connected');
 
@@ -267,6 +485,7 @@
         return;
       }
       roomMeta = snap.val();
+      syncInputListeners();
       renderLobby();
       checkHostTransfer();
     }));
@@ -280,9 +499,20 @@
         resetLocalRoom();
         return;
       }
+      syncInputListeners();
       renderLobby();
       checkHostTransfer();
     }));
+
+    unsubs.push(onValue(stateRef, snap => {
+      roomState = snap.exists() ? snap.val() : null;
+      if (roomMeta && roomMeta.phase === 'play') renderPlay();
+    }, () => {}));
+
+    unsubs.push(onValue(mySecretRef, snap => {
+      mySecret = snap.exists() ? snap.val() : null;
+      if (roomMeta && roomMeta.phase === 'play') renderPlay();
+    }, () => {}));
   }
 
   function resetLocalRoom() {
@@ -290,6 +520,9 @@
     roomCode = null;
     roomMeta = null;
     roomPlayers = {};
+    roomState = null;
+    mySecret = null;
+    roomInputs = {};
     seenSelfInRoom = false;
     renderLobby();
   }
@@ -457,7 +690,8 @@
   async function selectGame(gameId) {
     if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid) return;
     try {
-      const { ref, update } = fb.dbMod;
+      const { ref, set, update } = fb.dbMod;
+      await set(ref(fb.db, `rooms/${roomCode}/state`), null).catch(() => {});
       await update(ref(fb.db, `rooms/${roomCode}/meta`), {
         game: gameId,
         phase: 'intro',
@@ -468,10 +702,53 @@
     }
   }
 
+  async function startGame() {
+    if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid) return;
+    const h = activeHandler();
+    if (!h || typeof h.start !== 'function') {
+      toast('Bu oyun çevrimiçi modda henüz hazır değil.');
+      return;
+    }
+    const pCount = sortedPlayers().length;
+    const minP = h.minPlayers || 2;
+    const maxP = h.maxPlayers || MAX_PLAYERS;
+    if (pCount < minP) {
+      toast(`En az ${minP} oyuncu gerekiyor.`);
+      return;
+    }
+    if (pCount > maxP) {
+      toast(`En fazla ${maxP} oyuncu katılabilir.`);
+      return;
+    }
+    const startBtn = $('#odaStartGameBtn');
+    if (startBtn) startBtn.disabled = true;
+    try {
+      const ctx = buildCtx();
+      await ctx.clearInputs();
+      await h.start(ctx);
+      const { ref, update } = fb.dbMod;
+      await update(ref(fb.db, `rooms/${roomCode}/meta`), {
+        phase: 'play',
+        round: (roomMeta.round || 0) + 1,
+        updatedAt: Date.now(),
+      });
+    } catch (e) {
+      toast('Oyun başlatılamadı.');
+    } finally {
+      if (startBtn) startBtn.disabled = false;
+    }
+  }
+
   async function returnToLobby() {
     if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid) return;
     try {
-      const { ref, update } = fb.dbMod;
+      const { ref, set, update } = fb.dbMod;
+      const uids = Object.keys(roomPlayers || {});
+      await Promise.all([
+        set(ref(fb.db, `rooms/${roomCode}/state`), null).catch(() => {}),
+        ...uids.map(uid => set(ref(fb.db, `rooms/${roomCode}/input/${uid}`), null).catch(() => {})),
+        ...uids.map(uid => set(ref(fb.db, `rooms/${roomCode}/secret/${uid}`), null).catch(() => {})),
+      ]);
       await update(ref(fb.db, `rooms/${roomCode}/meta`), {
         game: '',
         phase: 'lobby',
@@ -514,7 +791,12 @@
     $('#odaJoinBtn')?.addEventListener('click', joinRoom);
     $('#odaLeaveBtn')?.addEventListener('click', leaveRoom);
     $('#odaShareBtn')?.addEventListener('click', shareRoom);
+    $('#odaStartGameBtn')?.addEventListener('click', startGame);
     $('#odaBackLobbyBtn')?.addEventListener('click', returnToLobby);
+    $('#odaPlay')?.addEventListener('click', e => {
+      const act = e.target.closest('[data-oda-act]')?.dataset.odaAct;
+      if (act === 'lobby') returnToLobby();
+    });
 
     $('#odaPlayers')?.addEventListener('click', e => {
       const b = e.target.closest('[data-kick]');
@@ -539,6 +821,285 @@
       const nameIn = $('#odaName');
       if (nameIn && !nameIn.value) nameIn.value = defaultName();
       renderLobby();
+    },
+    registerGame(ids, handler) {
+      const list = Array.isArray(ids) ? ids : [ids];
+      list.forEach(id => gameHandlers.set(id, handler));
+      if (roomCode) renderLobby();
+    },
+    /**
+     * Generic "question -> answers -> (optional extra step) -> reveal -> scoreboard"
+     * round component for voting and answer games (#11).
+     */
+    registerRoundGame(id, spec) {
+      const hostRounds = new Map(); // roundId -> { secret, submissions, extra, deadline }
+      const drafts = new Map(); // roundId -> local draft object
+      let renderedSig = '';
+
+      const makeId = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const nameOf = (st, uid) => (st && st.names && st.names[uid]) || 'Oyuncu';
+
+      function getDraft(roundId) {
+        if (!drafts.has(roundId)) drafts.set(roundId, {});
+        return drafts.get(roundId);
+      }
+
+      async function beginRound(ctx, prevScores, prevUsed, prevRoundNum) {
+        const ps = ctx.players;
+        const order = ps.map(p => p.uid);
+        const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
+        const scores = {};
+        order.forEach(uid => { scores[uid] = (prevScores && typeof prevScores[uid] === 'number') ? prevScores[uid] : 0; });
+        const roundId = makeId();
+        const roundNum = (prevRoundNum || 0) + 1;
+        const used = Array.isArray(prevUsed) ? prevUsed.slice() : [];
+        const built = spec.createRound(ctx, { order, names, used, roundNum });
+        const deadline = spec.timerSec ? Date.now() + spec.timerSec * 1000 : 0;
+        hostRounds.set(roundId, {
+          secret: built.secret || {},
+          submissions: {},
+          votes: {},
+          vetoes: {},
+          deadline,
+        });
+        await ctx.clearInputs();
+        if (built.secrets) await ctx.setSecrets(built.secrets);
+        await ctx.setState({
+          type: id,
+          roundId,
+          roundNum,
+          step: 'answer',
+          order,
+          names,
+          scores,
+          used: built.used || used,
+          prompt: built.prompt,
+          deadline,
+          answeredCount: 0,
+        });
+      }
+
+      function renderScoreboard(ctx, st) {
+        if (!spec.scored) return '';
+        const list = (st.order || [])
+          .map(uid => ({ uid, name: nameOf(st, uid), pts: (st.scores && st.scores[uid]) || 0 }))
+          .sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
+        return `<h3 style="margin-top:16px;font-size:26px">Puan Tablosu</h3><ul class="oda-sb">${list.map((x, idx) => `<li><span>${idx + 1}. ${ctx.esc(x.name)}</span><b>${x.pts}</b></li>`).join('')}</ul>`;
+      }
+
+      function updateInPlace(ctx, st) {
+        const root = ctx.container;
+        if (!root) return;
+        const tmEl = root.querySelector('#odaQTimer');
+        if (tmEl && st.deadline) {
+          const left = Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000));
+          tmEl.textContent = left > 0 ? `${left} sn` : 'Süre doldu!';
+          if (left <= 0) {
+            root.querySelectorAll('[data-q-lock]').forEach(el => { el.disabled = true; });
+          }
+        }
+        const cntEl = root.querySelector('#odaQCount');
+        if (cntEl) {
+          if (st.step === 'answer') {
+            cntEl.textContent = `Cevaplayanlar: ${st.answeredCount || 0} / ${(st.order || []).length}`;
+          } else if (st.step === 'vote') {
+            cntEl.textContent = `Oy verenler: ${st.votedCount || 0} / ${(st.order || []).length}`;
+          }
+        }
+      }
+
+      function recordHostInput(ctx, uid, inp) {
+        const st = ctx.state;
+        if (!st || st.type !== id || !inp || inp.roundId !== st.roundId) return;
+        const hr = hostRounds.get(st.roundId);
+        if (!hr) return;
+        const now = Date.now();
+
+        if (st.step === 'answer' && inp.step === 'answer') {
+          // Enforce timer deadline strictly on host clock
+          if (hr.deadline && now > hr.deadline) return;
+          if (spec.lockFirstAnswer && hr.submissions[uid]) return;
+          hr.submissions[uid] = { value: inp.value, receivedAt: now };
+          const cnt = Object.keys(hr.submissions).length;
+          if (cnt !== st.answeredCount) {
+            ctx.patchState({ answeredCount: cnt }).catch(() => {});
+          }
+        } else if (st.step === 'vote' && inp.step === 'vote') {
+          hr.votes[uid] = { value: inp.value, receivedAt: now };
+          const cnt = Object.keys(hr.votes).length;
+          if (cnt !== st.votedCount) {
+            ctx.patchState({ votedCount: cnt }).catch(() => {});
+          }
+        } else if (st.step === 'veto' && inp.step === 'veto') {
+          hr.vetoes[uid] = inp.value || {};
+          // Recompute public veto counts so everyone sees live majority status
+          const vetoCounts = {};
+          Object.values(hr.vetoes).forEach(map => {
+            Object.entries(map || {}).forEach(([k, on]) => {
+              if (on) vetoCounts[k] = (vetoCounts[k] || 0) + 1;
+            });
+          });
+          ctx.patchState({ vetoCounts }).catch(() => {});
+        }
+      }
+
+      const handler = {
+        minPlayers: spec.minPlayers || 2,
+        maxPlayers: spec.maxPlayers || MAX_PLAYERS,
+        async start(ctx) {
+          renderedSig = '';
+          await beginRound(ctx, {}, [], 0);
+        },
+        onHostInput(ctx, uid, inp) {
+          recordHostInput(ctx, uid, inp);
+        },
+        onTick(ctx) {
+          const st = ctx.state;
+          if (st && st.type === id) updateInPlace(ctx, st);
+        },
+        render(ctx) {
+          const st = ctx.state;
+          if (!st || st.type !== id) {
+            renderedSig = '';
+            ctx.container.innerHTML = '<div class="box paper"><h3>Hazırlanıyor…</h3></div>';
+            return;
+          }
+          const myIn = ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === st.step ? ctx.myInput : null;
+          const myKey = myIn ? JSON.stringify(myIn.value) : '';
+          const secKey = ctx.secret && ctx.secret.ownAnswerId ? ctx.secret.ownAnswerId : '';
+          const vetoSig = st.step === 'veto' ? JSON.stringify(st.vetoCounts || {}) : '';
+          const sig = `${st.roundId}|${st.step}|${ctx.isHost ? 'H' : 'G'}|${myKey}|${secKey}|${vetoSig}`;
+
+          // Preserve focused inputs during answer/vote steps when only counts change
+          if (sig === renderedSig && (st.step === 'answer' || st.step === 'vote')) {
+            updateInPlace(ctx, st);
+            return;
+          }
+          renderedSig = sig;
+
+          const title = ctx.game ? ctx.game.t : id;
+          const expired = !!(st.deadline && Date.now() > st.deadline);
+          const draft = getDraft(st.roundId);
+          let html = '';
+
+          if (st.step === 'answer') {
+            const tmHtml = st.deadline
+              ? `<div class="oda-tm" id="odaQTimer">${expired ? 'Süre doldu!' : `${Math.max(0, Math.ceil((st.deadline - Date.now()) / 1000))} sn`}</div>`
+              : '';
+            const body = spec.renderAnswer(ctx, st, { myIn, expired, draft });
+            const hostBtnLabel = spec.nextAfterAnswerLabel || 'Cevapları göster';
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1}</p><h3>${ctx.esc(title)}</h3>${tmHtml}${body}<p id="odaQCount" style="margin-top:10px">Cevaplayanlar: ${st.answeredCount || 0} / ${(st.order || []).length}</p>${ctx.isHost ? `<div class="picks" style="margin-top:10px"><button type="button" data-q-act="advance" style="--c:#d9a33a">${ctx.esc(hostBtnLabel)}</button></div>` : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'vote' && typeof spec.renderVote === 'function') {
+            const body = spec.renderVote(ctx, st, { myIn });
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Oylama</p><h3>${ctx.esc(title)}</h3>${body}<p id="odaQCount" style="margin-top:10px">Oy verenler: ${st.votedCount || 0} / ${(st.order || []).length}</p>${ctx.isHost ? '<div class="picks" style="margin-top:10px"><button type="button" data-q-act="finish-vote" style="--c:#d9a33a">Sonucu göster</button></div>' : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'veto' && typeof spec.renderVeto === 'function') {
+            const body = spec.renderVeto(ctx, st, { myIn });
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Kontrol ve Veto</p><h3>${ctx.esc(title)}</h3>${body}${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-q-act="finish-veto" style="--c:#d9a33a">Puanları hesapla</button></div>' : '<p class="oda-wait">Ev sahibi bekleniyor…</p>'}</div>`;
+          } else if (st.step === 'reveal') {
+            const body = spec.renderReveal(ctx, st);
+            const sb = renderScoreboard(ctx, st);
+            const nav = ctx.isHost
+              ? '<div class="picks" style="margin-top:14px"><button type="button" data-q-act="next" style="--c:#d9a33a">Sonraki</button><button type="button" data-q-act="lobby">Lobiye dön</button></div>'
+              : '<p class="oda-wait">Ev sahibi bekleniyor</p>';
+            html = `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} · Sonuç</p><h3>${ctx.esc(title)}</h3>${body}${sb}${nav}</div>`;
+          }
+
+          ctx.container.innerHTML = html;
+
+          const sendAnswer = value => {
+            if (st.deadline && Date.now() > st.deadline) {
+              ctx.toast('Süre doldu!');
+              return;
+            }
+            ctx.sendInput({ roundId: st.roundId, step: 'answer', value });
+          };
+
+          const collectSubs = () => {
+            const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, votes: {}, vetoes: {}, deadline: st.deadline };
+            // Also pick up any in-time inputs currently in ctx.inputs not yet captured
+            for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+              if (!inp || inp.roundId !== st.roundId || inp.step !== 'answer') continue;
+              if (hr.submissions[uid]) continue;
+              const ts = typeof inp.ts === 'number' ? inp.ts : Date.now();
+              if (hr.deadline && ts > hr.deadline) continue;
+              hr.submissions[uid] = { value: inp.value, receivedAt: ts };
+            }
+            return hr;
+          };
+
+          const finishToReveal = async (hr, extraArg) => {
+            const scored = spec.scoreRound(ctx, st, hr, extraArg);
+            const nextScores = { ...(st.scores || {}) };
+            Object.entries(scored.deltas || {}).forEach(([uid, pts]) => {
+              nextScores[uid] = (nextScores[uid] || 0) + pts;
+            });
+            await ctx.clearInputs();
+            await ctx.setState({
+              ...st,
+              step: 'reveal',
+              scores: nextScores,
+              reveal: scored.reveal,
+            });
+          };
+
+          ctx.container.oninput = e => {
+            if (typeof spec.onInputChange === 'function') {
+              spec.onInputChange(e, draft);
+            }
+          };
+
+          ctx.container.onclick = async e => {
+            const btn = e.target.closest('[data-q-act]');
+            if (!btn) return;
+            const act = btn.dataset.qAct;
+            const val = btn.dataset.qVal || '';
+
+            if (act === 'lobby' && ctx.isHost) {
+              await ctx.returnToLobby();
+              return;
+            }
+            if (act === 'next' && ctx.isHost) {
+              await beginRound(ctx, st.scores, st.used, st.roundNum);
+              return;
+            }
+            if (act === 'advance' && ctx.isHost) {
+              const hr = collectSubs();
+              if (typeof spec.afterAnswer === 'function') {
+                await spec.afterAnswer(ctx, st, hr);
+              } else {
+                await finishToReveal(hr);
+              }
+              return;
+            }
+            if (act === 'finish-vote' && ctx.isHost) {
+              const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, votes: {} };
+              for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+                if (inp && inp.roundId === st.roundId && inp.step === 'vote' && !hr.votes[uid]) {
+                  hr.votes[uid] = { value: inp.value, receivedAt: inp.ts || Date.now() };
+                }
+              }
+              await finishToReveal(hr, hr.votes);
+              return;
+            }
+            if (act === 'finish-veto' && ctx.isHost) {
+              const hr = hostRounds.get(st.roundId) || { secret: {}, submissions: {}, vetoes: {} };
+              for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
+                if (inp && inp.roundId === st.roundId && inp.step === 'veto') {
+                  hr.vetoes[uid] = inp.value || {};
+                }
+              }
+              await finishToReveal(hr, hr.vetoes);
+              return;
+            }
+            if (typeof spec.onAction === 'function') {
+              spec.onAction(ctx, st, { act, val, btn, draft, sendAnswer });
+            }
+          };
+        },
+      };
+
+      gameHandlers.set(id, handler);
+      if (roomCode) renderLobby();
     },
     isInRoom: () => !!roomCode,
     leave: leaveRoom,
