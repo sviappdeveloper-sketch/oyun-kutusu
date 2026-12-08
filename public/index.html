@@ -515,9 +515,9 @@ const ads=(()=>{
       }
     };
   }
-  return{banner:on=>call('showBanner',!!on),finished:()=>call('gameFinished'),sync:()=>{read();render()}};
+  return{finished:()=>call('gameFinished'),sync:()=>{read();render()}};
 })();
-function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(!$('#stage').classList.contains('on'))ads.banner(true);if(id==='more'){ads.sync();if(window.okAccount)window.okAccount.onOpen()}}
+function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(id==='more'){ads.sync();if(window.okAccount)window.okAccount.onOpen()}}
 const favBtn=g=>`<button class="fav" data-fav="${g.id}" aria-pressed="${favs.has(g.id)}" aria-label="${g.t} favorilere ekle">${HEART}</button>`;
 function render(){
   const q=low(query.trim());
@@ -585,13 +585,13 @@ $('#chips').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');i
 /* ---------- SAHNE & KART DESTESİ ---------- */
 const B=$('#stB');let tick=null,swipeFn=null,G=null;
 const stop=()=>{clearInterval(tick);clearTimeout(tick);tick=null};
-function open(g){G=g;stop();ads.banner(false);const st=$('#stage');st.style.setProperty('--c',CAT[g.c][1]);$('#stC').textContent=CAT[g.c][0];$('#stT').textContent=g.t;st.classList.add('on');document.body.style.overflow='hidden';st.scrollTop=0;if(location.hash!=='#oyun')location.hash='oyun';
+function open(g){G=g;stop();const st=$('#stage');st.style.setProperty('--c',CAT[g.c][1]);$('#stC').textContent=CAT[g.c][0];$('#stT').textContent=g.t;st.classList.add('on');document.body.style.overflow='hidden';st.scrollTop=0;if(location.hash!=='#oyun')location.hash='oyun';
   card(`<div class="rule"><div class="mini">${emb(g,'r')}</div><h3>${g.t}</h3><p>${g.how}</p></div>`,{tag:'Nasıl oynanır',rl:'Başla',ll:'Başla',btns:`<button class="bg" data-k="start">Başla</button>`,bottom:DETAY[g.id]?`<button class="detlink" data-k="det">Detaylı anlatım →</button>`:'',swipe:()=>RUN[g.id](),keys:{start:()=>fly(1,()=>RUN[g.id]()),det:()=>showDetail(g)}});
   $('#close').focus()}
 function showDetail(g){const d=DETAY[g.id];if(!d)return;let o=$('#detay');if(!o){o=document.createElement('div');o.id='detay';o.className='detay';document.body.appendChild(o);o.addEventListener('click',e=>{if(e.target.closest('[data-d=x]'))history.back();if(e.target.closest('[data-d=go]')){history.back();setTimeout(()=>{const s=B.querySelector('[data-k=start]');if(s)s.click()},120)}})}
   o.style.setProperty('--c',CAT[g.c][1]);o.innerHTML=`<div class="dhead"><button class="round" data-d="x" aria-label="Geri">←</button><div><small>${CAT[g.c][0]} · ${g.p} · ${g.m}</small><h2>${g.t}</h2></div></div><article class="dsheet paper"><p class="dlead">${g.d}</p><h3>Kimler oynar?</h3><p>${d.k}</p><h3>Hazırlık</h3><p>${d.h}</p><h3>Nasıl oynanır?</h3><ol>${d.a.map(x=>`<li>${x}</li>`).join('')}</ol><h3>Kim kazanır?</h3><p>${d.p}</p><h3>İpucu</h3><p>${d.i}</p></article><div class="row" style="max-width:520px;margin:0 auto;padding:0 16px 34px"><button class="bg" data-d="go">Oyunu başlat</button></div>`;
   o.classList.add('on');o.scrollTop=0;location.hash='detay'}
-function close(){const wasOn=$('#stage').classList.contains('on');if(location.hash==='#oyun'){suppress=true;history.back()}stop();const hf=$('#hfull');if(hf){hf.classList.remove('on');hf.innerHTML=''}swipeFn=null;$('#stage').classList.remove('on');document.body.style.overflow='';if(wasOn){ads.banner(true);ads.finished()}}
+function close(){const wasOn=$('#stage').classList.contains('on');if(location.hash==='#oyun'){suppress=true;history.back()}stop();const hf=$('#hfull');if(hf){hf.classList.remove('on');hf.innerHTML=''}swipeFn=null;$('#stage').classList.remove('on');document.body.style.overflow='';if(wasOn)ads.finished()}
 $('#close').addEventListener('click',()=>location.hash==='#oyun'?history.back():close());
 document.addEventListener('keydown',e=>{if(!$('#stage').classList.contains('on')){if(e.key==='ArrowRight')go(cur+1);if(e.key==='ArrowLeft')go(cur-1);return}if(e.key==='Escape')$('#close').click();if(swipeFn&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))fly(e.key==='ArrowRight'?1:-1,swipeFn)});
 let keyMap={};

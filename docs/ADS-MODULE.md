@@ -12,7 +12,7 @@ This repository includes a self-contained Android AdMob module designed to be co
 ## Built-in rules
 
 - **UMP Consent (EEA/UK):** `AdManager.start()` checks consent via Google UMP and only initializes Mobile Ads once `consentInfo.canRequestAds()` is true.
-- **Banner:** Hidden by default; displayed only when the web page calls `showBanner(true)` and hidden automatically whenever the user is in an ad-free window.
+- **Banner (optional, off by default):** Controlled by `AdManager.ENABLE_BANNER` (default `false`). When disabled, no `AdView` is created or loaded and `bannerContainer` can be `null`. Other apps that want a menu banner can set `ENABLE_BANNER = true`, pass a `ViewGroup bannerContainer`, and call `showBanner(true/false)` from the web page; it is still hidden automatically whenever the user is in an ad-free window.
 - **Interstitial:** Triggered via `gameFinished()`, shown at most once every **3 finished games** and never more than once every **3 minutes**. Never shown while ad-free.
 - **Rewarded ad-free chain:** Each completed reward via `watchRewarded()` increments a counter (`0 → 3`). If more than **10 minutes** pass before the next reward, the chain resets to `0`. Completing the 3rd reward sets `adFreeUntil = now + 30 minutes`, resets the counter, hides any active banner, and persists the timestamp in `SharedPreferences` (`svi_ad_manager`) so it survives app restarts.
 
@@ -46,9 +46,22 @@ Inside `<application>`:
 
 Make sure `android.permission.INTERNET` is also declared.
 
-### 4. Host the banner container and wire `AdManager` in your `Activity`
+### 4. Wire `AdManager` in your `Activity`
 
-Place your `WebView` above a `FrameLayout` banner container in a vertical `LinearLayout` so the banner never overlaps web UI:
+With banners disabled (`ENABLE_BANNER = false`, the default), pass `null` as `bannerContainer` and set the `WebView` directly as your content view:
+
+```java
+adManager = new AdManager(
+        this,
+        null,
+        getString(R.string.ad_banner),
+        getString(R.string.ad_interstitial),
+        getString(R.string.ad_rewarded),
+        json -> notifyWeb("ads", json));
+adManager.start();
+```
+
+If another app enables banners (`ENABLE_BANNER = true`), place your `WebView` above a `FrameLayout` banner container in a vertical `LinearLayout` so the banner never overlaps web UI, and pass `bannerContainer` instead of `null`:
 
 ```java
 LinearLayout root = new LinearLayout(this);
@@ -86,7 +99,7 @@ Expose these methods on your `@JavascriptInterface` object (for Oyun Kutusu, `wi
 
 | Native method | Description |
 | --- | --- |
-| `showBanner(boolean show)` | Show banner on menus (`true`), hide during gameplay (`false`). |
+| `showBanner(boolean show)` | No-op while `ENABLE_BANNER = false` (kept for bridge compatibility). When `ENABLE_BANNER = true`, shows banner on menus (`true`) and hides during gameplay (`false`). |
 | `gameFinished()` | Call when a game ends; `AdManager` enforces the 3-game and 3-minute limits. |
 | `watchRewarded()` | Launches a rewarded ad toward the 3-ad chain. |
 | `adStatus()` | Returns JSON string `{"adFreeUntil": <epochMs>, "rewardCount": <0..2>}`. |
