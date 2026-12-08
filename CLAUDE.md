@@ -18,7 +18,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 ## Bekleyen işler
 - Firebase: proje `oyun-kutusu-sviapp` (Spark), RTDB europe-west1 (kilitli kurallar), Android/iOS/Web uygulamaları kayıtlı (PR #14).
 - Gemini'ye devredildi (#19): Firebase sağlayıcıları, kural deploy'u. Kalan: AdMob'da uygulama ve reklam birimi açmak, Play Console ve App Store Connect'te uygulama kaydı.
-- Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı, #10 gizli rol oyunları çevrimiçi, #11 oylama/cevap oyunları çevrimiçi, #12 çevrimiçi Kızma Birader (#9–#12 Firebase projesine ve PR #8'e bağlı).
+- Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı (birleşti, PR #27), #10 gizli rol oyunları çevrimiçi, #11 oylama/cevap oyunları çevrimiçi, #12 çevrimiçi Kızma Birader (#9–#12 Firebase projesine ve PR #8'e bağlı).
 
 ## Son işlemler
 - 2026-12-08: Depo açıldı, ilk commit (AGENTS.md, GEMINI.md, ARCHITECTURE.md, /gorev iş akışı, public/index.html). Issue #1–#4 açıldı.
@@ -29,3 +29,5 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: #13 (PR #14) Firebase kurulumu incelendi, birleştirildi. #4 ve #9 issue'ları proje bilgileriyle güncellendi. Kurallar her zaman mimar incelemesinden sonra deploy edilecek.
 - 2026-12-08: PR #15 (#4 giriş) incelendi, birleştirildi. APK run 47949727900 / artefakt 16117163742. database.rules.json (/users/$uid sahibine açık) henüz deploy edilmedi, sahibin onayı bekleniyor. Release keystore SHA'sı Play öncesi eklenecek. Sıradaki: #9.
 - 2026-12-08: Logo D (dört piyon) seçildi, design/logo.svg + logo-foreground.svg. Issue #16 (ana menü giriş düğmesi), #17 (logo), #18 (CI APK'da Google girişi: sabit imza anahtarı + SHA), #19 (toplu: sahip işleri + #18, #17, #16, #9) açıldı. Rules deploy'una sahip onay verdi.
+- 2026-12-08: #19 toplu görev bitti. Gemini: Firebase sağlayıcıları açıldı (Anonymous, Email, Google, Apple), /users kuralları deploy edildi. Birleşenler: #21 (#20 banner kaldırıldı), #22 (#18 CI sabit imza anahtarı + SHA, keystore sahibin bilgisayarında C:\Users\Ya Allah\Documents\oyun-kutusu-ci-debug.jks), #23 (#17 logo D), #26 (#16 menü giriş düğmesi; #24 çakıştı, mimar main üzerine yeniden uyguladı), #27 (#9 oda altyapısı; #25 çakıştı, mimar yeniden uyguladı, menü düğmesi turuncu). APK run 47957793077 / artefakt 16122835002. Oda kuralları henüz deploy edilmedi → #28 toplu görev (deploy + canlı test + #10, #11, #12).
+- Not: Toplu görevlerde Gemini PR'ları aynı main'den açınca çakışıyor; #28'de her PR'dan önce git pull istendi.
