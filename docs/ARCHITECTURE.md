@@ -31,7 +31,7 @@ The page talks to the native wrapper only through `window.OyunKutusuNative` (inj
 - Account data for now: display name, favourites, player list (synced when signed in, localStorage when guest).
 
 ## Ads (reusable module, planned)
-- Banner on menu screens only, never during a game.
+- No banner ads (owner's decision 2026-12-08). The banner code stays in AdManager but is off by default.
 - Interstitial at most once every 3 finished games and never more than once per 3 minutes.
 - Rewarded ads: "3 reklam izle, 30 dakika reklamsız oyna". The user watches 3 rewarded ads in a row; after the third completed reward, all ads are off for 30 minutes (timestamp stored natively, survives restarts). Progress (0/3, 1/3, 2/3) is shown on the page.
 - The ad logic lives in a self-contained native class (`AdManager` on Android, `AdManager.swift` on iOS) plus a small JS helper, so it can be copied to other Svi App Developer apps.
