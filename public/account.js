@@ -25,6 +25,8 @@
   let applyingRemote = false;
   let busy = false;
   let offline = false;
+  let pendingReauthDelete = false;
+  let needEmailReauth = false;
 
   const toast = msg => {
     if (window.okStore && typeof window.okStore.toast === 'function') {
@@ -32,9 +34,17 @@
     }
   };
 
+  function openExternalUrl(url) {
+    if (!url) return;
+    if (N && typeof N.openUrl === 'function') {
+      try { N.openUrl(url); return; } catch (e) {}
+    }
+    try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (e) {}
+  }
+
   function setBusy(on) {
     busy = on;
-    ['#accGoogle', '#accApple', '#accEmailIn', '#accEmailUp', '#accReset', '#accOut'].forEach(sel => {
+    ['#accGoogle', '#accApple', '#accEmailIn', '#accEmailUp', '#accReset', '#accOut', '#accDelBtn', '#accDelConfirm', '#accDelCancel'].forEach(sel => {
       const el = $(sel);
       if (el) el.disabled = on;
     });
@@ -164,6 +174,8 @@
     if (eToggle) eToggle.hidden = signedIn;
     if (eForm && signedIn) eForm.hidden = true;
     if (outBtn) outBtn.hidden = !signedIn;
+    const delBtn = $('#accDelBtn');
+    if (delBtn) delBtn.hidden = !signedIn;
   }
 
   function loadConfig() {
@@ -405,6 +417,8 @@
     let d = data;
     try { if (typeof d === 'string') d = JSON.parse(d); } catch (e) { return; }
     if (!d) return;
+    const isDeleteReauth = pendingReauthDelete;
+    pendingReauthDelete = false;
     if (d.error) {
       setBusy(false);
       if (d.error !== 'cancel') toast(formatNativeAuthError(d));
@@ -413,16 +427,22 @@
     try {
       setBusy(true);
       await ensureReady();
+      let cred = null;
       if (d.provider === 'google' && d.idToken) {
-        const cred = fb.authMod.GoogleAuthProvider.credential(d.idToken);
-        await linkOrSignIn(cred);
-        toast('Google ile giriş yapıldı');
+        cred = fb.authMod.GoogleAuthProvider.credential(d.idToken);
       } else if (d.provider === 'apple' && d.idToken) {
         const provider = new fb.authMod.OAuthProvider('apple.com');
-        const cred = provider.credential({ idToken: d.idToken, rawNonce: d.rawNonce || undefined });
-        await linkOrSignIn(cred);
-        toast('Apple ile giriş yapıldı');
+        cred = provider.credential({ idToken: d.idToken, rawNonce: d.rawNonce || undefined });
       }
+      if (!cred) return;
+      if (isDeleteReauth) {
+        if (!auth.currentUser || auth.currentUser.isAnonymous) return;
+        await fb.authMod.reauthenticateWithCredential(auth.currentUser, cred);
+        await performDeleteUser(true);
+        return;
+      }
+      await linkOrSignIn(cred);
+      toast(d.provider === 'apple' ? 'Apple ile giriş yapıldı' : 'Google ile giriş yapıldı');
     } catch (err) {
       const code = err && err.code ? String(err.code) : '';
       const msg = formatAuthError(err);
@@ -431,6 +451,102 @@
       setBusy(false);
       renderUI();
     }
+  }
+
+  function showDeleteModal(reauthEmailMode) {
+    const modal = $('#accDelModal');
+    const msg = $('#accDelMsg');
+    const pwWrap = $('#accDelPassWrap');
+    const pwIn = $('#accDelPass');
+    const confirmBtn = $('#accDelConfirm');
+    if (!modal) return;
+    needEmailReauth = !!reauthEmailMode;
+    if (msg) {
+      msg.textContent = needEmailReauth
+        ? 'Güvenlik için mevcut şifreni yazıp silmeyi onayla.'
+        : 'Hesabın ve kayıtlı favorilerin silinecek. Emin misin?';
+    }
+    if (pwWrap) pwWrap.hidden = !needEmailReauth;
+    if (pwIn) {
+      pwIn.value = '';
+      if (needEmailReauth) setTimeout(() => pwIn.focus(), 50);
+    }
+    if (confirmBtn) confirmBtn.textContent = 'Sil';
+    modal.classList.add('on');
+  }
+
+  function closeDeleteModal() {
+    const modal = $('#accDelModal');
+    if (modal) modal.classList.remove('on');
+    needEmailReauth = false;
+    pendingReauthDelete = false;
+    const pwIn = $('#accDelPass');
+    if (pwIn) pwIn.value = '';
+  }
+
+  function getPrimaryProviderId(user) {
+    if (!user || !Array.isArray(user.providerData)) return '';
+    for (const p of user.providerData) {
+      if (p && p.providerId) return p.providerId;
+    }
+    return '';
+  }
+
+  async function performDeleteUser(afterReauth) {
+    await ensureReady();
+    const user = auth.currentUser;
+    if (!user || user.isAnonymous) {
+      closeDeleteModal();
+      return;
+    }
+    const uid = user.uid;
+    stopUserSync();
+    const { ref, remove } = fb.dbMod;
+    try {
+      await remove(ref(db, `users/${uid}`));
+    } catch (e) {
+      // If offline or rules block, still proceed only if not network failure
+      if (e && e.code === 'NETWORK_ERROR') throw e;
+    }
+    try {
+      await fb.authMod.deleteUser(user);
+    } catch (err) {
+      if (!afterReauth && err && err.code === 'auth/requires-recent-login') {
+        const prov = getPrimaryProviderId(user);
+        if (prov === 'google.com' && hasNativeGoogle()) {
+          pendingReauthDelete = true;
+          toast('Devam etmek için Google ile tekrar doğrula');
+          try { N.googleSignIn(); } catch (e) { pendingReauthDelete = false; throw e; }
+          return;
+        }
+        if (prov === 'apple.com' && hasNativeApple()) {
+          pendingReauthDelete = true;
+          toast('Devam etmek için Apple ile tekrar doğrula');
+          try { N.appleSignIn(); } catch (e) { pendingReauthDelete = false; throw e; }
+          return;
+        }
+        if (prov === 'password' && user.email) {
+          showDeleteModal(true);
+          return;
+        }
+        toast('Güvenlik için çıkış yapıp tekrar giriş yap, sonra sil.');
+        return;
+      }
+      throw err;
+    }
+    currentUser = null;
+    writeAccCache(null);
+    if (N && typeof N.googleSignOut === 'function') {
+      try { N.googleSignOut(); } catch (e) {}
+    }
+    closeDeleteModal();
+    const accSheetEl = $('#accSheet');
+    if (accSheetEl && accSheetEl.classList.contains('on')) {
+      const closeBtn = $('#closeAcc');
+      if (closeBtn) closeBtn.click();
+    }
+    renderUI();
+    toast('Hesabın silindi');
   }
 
   // Chain window.okNative without clobbering ads or future handlers
@@ -572,6 +688,71 @@
         }
       });
     }
+
+    const delBtn = $('#accDelBtn');
+    if (delBtn) {
+      delBtn.addEventListener('click', () => {
+        if (busy || !currentUser || currentUser.isAnonymous) return;
+        showDeleteModal(false);
+      });
+    }
+
+    const delCancel = $('#accDelCancel');
+    if (delCancel) {
+      delCancel.addEventListener('click', () => {
+        if (busy) return;
+        closeDeleteModal();
+      });
+    }
+
+    const delModal = $('#accDelModal');
+    if (delModal) {
+      delModal.addEventListener('click', e => {
+        if (e.target === delModal && !busy) closeDeleteModal();
+      });
+    }
+
+    const delConfirm = $('#accDelConfirm');
+    if (delConfirm) {
+      delConfirm.addEventListener('click', async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+          await ensureReady();
+          const user = auth.currentUser;
+          if (!user || user.isAnonymous) {
+            closeDeleteModal();
+            return;
+          }
+          if (needEmailReauth) {
+            const pass = $('#accDelPass')?.value || '';
+            if (!pass) {
+              toast('Mevcut şifreni yaz.');
+              return;
+            }
+            const cred = fb.authMod.EmailAuthProvider.credential(user.email, pass);
+            await fb.authMod.reauthenticateWithCredential(user, cred);
+            await performDeleteUser(true);
+          } else {
+            await performDeleteUser(false);
+          }
+        } catch (err) {
+          toast(formatAuthError(err) || 'Hesap silinemedi, tekrar dene.');
+        } finally {
+          if (!pendingReauthDelete) {
+            setBusy(false);
+            renderUI();
+          }
+        }
+      });
+    }
+
+    document.addEventListener('click', e => {
+      const a = e.target.closest('[data-ext-url]');
+      if (!a) return;
+      e.preventDefault();
+      openExternalUrl(a.getAttribute('data-ext-url') || a.getAttribute('href'));
+    });
   }
 
   window.okAccount = {

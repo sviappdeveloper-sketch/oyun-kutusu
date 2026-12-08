@@ -213,6 +213,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="box paper"><h3>Oyuncular</h3><p style="position:relative;margin-bottom:12px">Gizli rol oyunları ve düellolar bu isimleri kullanır.</p><div class="picks"><button data-m="players">Oyuncuları düzenle</button></div></div>
     <div class="box paper" id="adBox" hidden><h3>Reklamsız oyna</h3><p id="adInfo" style="position:relative;margin-bottom:12px">0/3</p><div class="picks"><button id="adBtn">3 reklam izle, 30 dakika reklamsız oyna</button></div></div>
     <div class="box paper"><h3>Nasıl oynanır?</h3><div class="rules"><div><b>1.</b> Oyuncuları ekleyin; isimler bu telefonda saklanır.</div><div><b>2.</b> Bir oyun seçin ve kuralları okuyun.</div><div><b>3.</b> Kartları sağa ya da sola kaydırın, gizli kartlara dokunarak çevirin.</div><div><b>4.</b> Telefonu elden ele dolaştırın; gizli rolleri başkası görmesin.</div></div></div>
+    <div class="more-priv"><a href="https://sviapp.com/oyun-kutusu/gizlilik.html" class="acc-link" data-ext-url="https://sviapp.com/oyun-kutusu/gizlilik.html">Gizlilik politikası</a></div>
   </div>
 </section>
 
@@ -263,6 +264,22 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 .chip{display:inline-flex;align-items:center;gap:2px;background:var(--paper2);border:1.5px solid var(--ink);border-radius:6px;padding:2px 2px 2px 12px;font-size:18px;transform:rotate(var(--r,0deg))}
 .chip button{min-height:32px;width:32px;font-size:20px}
 .done{width:100%;margin-top:18px;background:var(--mustard);border:2px solid var(--ink);border-radius:10px;min-height:52px;font:28px/1 "Caveat Brush",cursive;box-shadow:3px 3px 0 var(--ink)}
+.acc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;padding-top:4px}
+.acc-link{font-size:15px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
+.acc-del{min-height:36px;padding:4px 6px;font-size:15px;color:var(--red);opacity:.85;text-decoration:underline;text-underline-offset:3px;margin-left:auto}
+.acc-del:disabled{opacity:.45;cursor:default}
+.more-priv{text-align:center;padding:2px 0 8px}
+.more-priv .acc-link{color:var(--ink);opacity:.78;font-size:16px}
+.delov{position:fixed;inset:0;z-index:40;display:none;place-items:center;padding:20px;background:rgba(40,28,15,.58)}
+.delov.on{display:grid}
+.delcard{width:min(100%,380px);border:2px solid var(--ink);border-radius:14px;padding:20px 20px 18px;box-shadow:4px 4px 0 var(--ink);text-align:left}
+.delcard h3{font-size:32px;color:var(--red);margin-bottom:8px}
+.delcard p{margin:0 0 14px;font-size:18px;color:var(--ink);line-height:1.35}
+.delcard input{width:100%;font:inherit;font-size:18px;padding:8px 12px;border:2px solid var(--ink);border-radius:8px;background:var(--paper2);color:var(--ink);min-height:46px;margin-bottom:12px}
+.delcard .drow{display:flex;gap:10px;justify-content:flex-end}
+.delcard .drow button{padding:0 18px;min-height:44px;border:2px solid var(--ink);border-radius:10px;font-size:19px;background:var(--paper2);box-shadow:2px 2px 0 var(--ink)}
+.delcard .drow button.danger{background:var(--red);color:var(--paper)}
+.delcard .drow button:disabled{opacity:.5;cursor:default}
 </style>
 <div class="shade" id="shade"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
@@ -283,7 +300,24 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="accf" id="accEmailForm" hidden><input id="accEmail" type="email" placeholder="E-posta" autocomplete="email" aria-label="E-posta"><input id="accPass" type="password" placeholder="Şifre" autocomplete="current-password" aria-label="Şifre"><div class="picks"><button id="accEmailIn" type="button">Giriş yap</button><button id="accEmailUp" type="button">Kayıt ol</button><button id="accReset" type="button">Şifremi unuttum</button></div></div>
   </div>
   <button class="done" id="closeAcc" type="button">Kapat</button>
+  <div class="acc-foot">
+    <a href="https://sviapp.com/oyun-kutusu/gizlilik.html" class="acc-link" data-ext-url="https://sviapp.com/oyun-kutusu/gizlilik.html">Gizlilik politikası</a>
+    <button id="accDelBtn" type="button" class="acc-del" hidden>Hesabımı sil</button>
+  </div>
 </section>
+<div class="delov" id="accDelModal" role="dialog" aria-modal="true" aria-labelledby="accDelTitle">
+  <div class="delcard paper">
+    <h3 id="accDelTitle">Hesabımı sil</h3>
+    <p id="accDelMsg">Hesabın ve kayıtlı favorilerin silinecek. Emin misin?</p>
+    <div id="accDelPassWrap" hidden>
+      <input id="accDelPass" type="password" placeholder="Mevcut şifren" autocomplete="current-password" aria-label="Mevcut şifren">
+    </div>
+    <div class="drow">
+      <button id="accDelCancel" type="button">Vazgeç</button>
+      <button id="accDelConfirm" type="button" class="danger">Sil</button>
+    </div>
+  </div>
+</div>
 
 <style>
 .stage{position:fixed;inset:0;z-index:10;display:none;flex-direction:column;overflow-y:auto;background:var(--noise),var(--fiber),radial-gradient(120% 90% at 50% 30%,#efe3c8 0%,#d8c49c 100%);background-color:var(--desk)}
