@@ -2,6 +2,7 @@
 (() => {
   if (!window.okOnline || typeof window.okOnline.registerGame !== 'function') return;
 
+  const MAX_ROLE_ROUNDS = 5;
   const hostDeals = new Map(); // roundId -> secret deal kept only in host memory until reveal
   let openRoundId = '';
   let cardOpen = false;
@@ -72,9 +73,9 @@
   function bindRoleClicks(ctx, handlers) {
     const root = ctx.container;
     if (!root) return;
-    root.onclick = e => {
+    root.onclick = async e => {
       const btn = e.target.closest('[data-r-act]');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
       const act = btn.dataset.rAct;
       const val = btn.dataset.rVal || '';
       if (act === 'toggle-card') {
@@ -83,7 +84,38 @@
         return;
       }
       if (act === 'again' && ctx.isHost) {
-        ctx.startRound();
+        const cur = (ctx.state && ctx.state.roundNum) || 1;
+        const maxR = (ctx.state && ctx.state.maxRounds) || MAX_ROLE_ROUNDS;
+        if (cur >= maxR) {
+          await ctx.patchState({ step: 'final' });
+          return;
+        }
+        ctx.startRound({ roundNum: cur + 1 });
+        return;
+      }
+      if (act === 'to-final' && ctx.isHost) {
+        await ctx.patchState({ step: 'final' });
+        return;
+      }
+      if (act === 'finish-early' && ctx.isHost) {
+        const ok = typeof ctx.confirm === 'function'
+          ? await ctx.confirm({
+            title: 'Oyunu bitir',
+            message: 'Oyunu şimdi bitirmek istiyor musun?',
+            yesLabel: 'Evet',
+            noLabel: 'Hayır',
+          })
+          : true;
+        if (ok) await ctx.patchState({ step: 'final' });
+        return;
+      }
+      if (act === 'pick-game' && ctx.isHost) {
+        if (typeof ctx.chooseAnotherGame === 'function') await ctx.chooseAnotherGame();
+        else await ctx.returnToLobby();
+        return;
+      }
+      if (act === 'replay-game' && ctx.isHost) {
+        ctx.startRound({ roundNum: 1 });
         return;
       }
       if (act === 'lobby' && ctx.isHost) {
@@ -96,22 +128,40 @@
 
   function footerButtons(ctx, showAgain) {
     if (!ctx.isHost) return '<p class="oda-wait">Ev sahibi bekleniyor…</p>';
-    return `<div class="picks" style="margin-top:12px">${showAgain ? '<button type="button" data-r-act="again" style="--c:#d9a33a">Yeni tur</button>' : ''}<button type="button" data-r-act="lobby">Lobiye dön</button></div>`;
+    const st = ctx.state || {};
+    const cur = st.roundNum || 1;
+    const maxR = st.maxRounds || MAX_ROLE_ROUNDS;
+    if (showAgain && cur >= maxR) {
+      return '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="to-final" style="--c:#d9a33a">Final sonucunu gör</button></div>';
+    }
+    return `<div class="picks" style="margin-top:12px">${showAgain ? '<button type="button" data-r-act="again" style="--c:#d9a33a">Yeni tur</button>' : ''}<button type="button" data-r-act="finish-early">Oyunu bitir</button><button type="button" data-r-act="lobby">Lobiye dön</button></div>`;
+  }
+
+  function renderRoleFinal(ctx, title, st) {
+    const cur = (st && st.roundNum) || 1;
+    const maxR = (st && st.maxRounds) || MAX_ROLE_ROUNDS;
+    const nav = ctx.isHost
+      ? '<div class="picks" style="margin-top:14px"><button type="button" data-r-act="pick-game" style="--c:#d9a33a">Başka oyun seç</button><button type="button" data-r-act="replay-game">Aynı oyunu tekrar oyna</button></div>'
+      : '<p class="oda-wait">Ev sahibi yeni oyun seçiyor…</p>';
+    return `<div class="box paper"><p style="margin-bottom:4px">Oyun Bitti · ${cur} / ${maxR} Tur</p><h3>${ctx.esc(title)}</h3><p style="margin:10px 0;color:var(--ink)">Oyun tamamlandı! Aynı odada yeni bir oyun seçebilir ya da tekrar oynayabilirsin.</p>${nav}</div>`;
   }
 
   /* ===================== 1–5. COMMON HIDDEN-ROLE GAMES (imp, spy, fake, fstory, scale) ===================== */
   function createSimpleRoleGame(gameId, opts) {
-    async function start(ctx) {
+    async function start(ctx, startOpts) {
       const ps = ctx.players;
       const order = ps.map(p => p.uid);
       const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
       const roundId = makeRoundId();
+      const roundNum = (startOpts && startOpts.roundNum) ? startOpts.roundNum : 1;
       const dealt = opts.deal(ctx, order, names);
       hostDeals.set(roundId, dealt.hostData);
       await ctx.setSecrets(dealt.secrets);
       await ctx.setState({
         type: gameId,
         roundId,
+        roundNum,
+        maxRounds: MAX_ROLE_ROUNDS,
         step: 'cards',
         order,
         names,
@@ -142,19 +192,22 @@
       }
       syncCardToggle(st.roundId);
       const title = ctx.game ? ctx.game.t : gameId;
+      const roundTag = `<p style="margin-bottom:4px">Tur ${st.roundNum || 1} / ${st.maxRounds || MAX_ROLE_ROUNDS}</p>`;
       let html = '';
 
-      if (st.step !== 'result') {
+      if (st.step !== 'result' && st.step !== 'final') {
         html += renderSecretBox(ctx);
       }
 
-      if (st.step === 'cards') {
+      if (st.step === 'final') {
+        html += renderRoleFinal(ctx, title, st);
+      } else if (st.step === 'cards') {
         const readySet = new Set();
         for (const [uid, inp] of Object.entries(ctx.inputs || {})) {
           if (inp && inp.roundId === st.roundId && inp.step === 'cards' && inp.ready) readySet.add(uid);
         }
         const myReady = !!(ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === 'cards' && ctx.myInput.ready);
-        html += `<div class="box paper"><h3>${ctx.esc(title)}</h3><p>Kartına dokunup gizli rolünü gör, sonra gizle.</p><div class="picks" style="margin-top:12px"><button type="button" data-r-act="ready" ${myReady ? 'disabled' : ''}>${myReady ? 'Hazırsın ✓' : 'Rolümü gördüm'}</button>${ctx.isHost ? `<button type="button" data-r-act="to-discuss" style="--c:#d9a33a">${opts.discussBtn || 'Tartışmaya geç'} (${readySet.size}/${st.order.length})</button>` : ''}</div>${!ctx.isHost ? '<p class="oda-wait">Ev sahibinin devam etmesi bekleniyor…</p>' : ''}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>${ctx.esc(title)}</h3><p>Kartına dokunup gizli rolünü gör, sonra gizle.</p><div class="picks" style="margin-top:12px"><button type="button" data-r-act="ready" ${myReady ? 'disabled' : ''}>${myReady ? 'Hazırsın ✓' : 'Rolümü gördüm'}</button>${ctx.isHost ? `<button type="button" data-r-act="to-discuss" style="--c:#d9a33a">${opts.discussBtn || 'Tartışmaya geç'} (${readySet.size}/${st.order.length})</button>` : ''}</div>${!ctx.isHost ? '<p class="oda-wait">Ev sahibinin devam etmesi bekleniyor…</p>' : ''}</div>`;
       } else if (st.step === 'discuss') {
         let mid = opts.renderDiscuss(ctx, st);
         const hostActs = [];
@@ -169,7 +222,7 @@
         } else {
           hostActs.push('<button type="button" data-r-act="to-vote" style="--c:#d9a33a">Oylamaya geç</button>');
         }
-        html += `<div class="box paper"><h3>${ctx.esc(title)} · Tartışma</h3>${mid}${ctx.isHost ? `<div class="picks" style="margin-top:12px">${hostActs.join('')}</div>` : '<p class="oda-wait">Ev sahibi oylamaya geçince telefonunda oy vereceksin.</p>'}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>${ctx.esc(title)} · Tartışma</h3>${mid}${ctx.isHost ? `<div class="picks" style="margin-top:12px">${hostActs.join('')}</div>` : '<p class="oda-wait">Ev sahibi oylamaya geçince telefonunda oy vereceksin.</p>'}</div>`;
       } else if (st.step === 'vote') {
         const myVote = (ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === 'vote') ? ctx.myInput.target : '';
         const { voted, total } = countValidVotes(ctx, st, 'vote');
@@ -177,9 +230,9 @@
           const sel = myVote === uid;
           return `<button type="button" data-r-act="vote" data-r-val="${ctx.esc(uid)}" aria-pressed="${sel ? 'true' : 'false'}"><span>${ctx.esc(nameOf(st, uid))}</span><span>${sel ? 'Seçildi ✓' : ''}</span></button>`;
         }).join('');
-        html += `<div class="box paper"><h3>Oylama</h3><p>${ctx.esc(opts.votePrompt || 'Şüphelendiğin kişiyi seç:')}</p><div class="oda-votes" style="margin-top:10px">${btns}</div>${ctx.isHost ? `<p style="margin-top:10px">Oy verenler: <b>${voted}/${total}</b></p><div class="picks" style="margin-top:10px"><button type="button" data-r-act="reveal" style="--c:#d9a33a">Sonucu açıkla</button></div>` : `<p class="oda-wait">${myVote ? 'Oyun kaydedildi; ev sahibi bekleniyor…' : 'Bir oyuncu seç.'}</p>`}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>Oylama</h3><p>${ctx.esc(opts.votePrompt || 'Şüphelendiğin kişiyi seç:')}</p><div class="oda-votes" style="margin-top:10px">${btns}</div>${ctx.isHost ? `<p style="margin-top:10px">Oy verenler: <b>${voted}/${total}</b></p><div class="picks" style="margin-top:10px"><button type="button" data-r-act="reveal" style="--c:#d9a33a">Sonucu açıkla</button></div>` : `<p class="oda-wait">${myVote ? 'Oyun kaydedildi; ev sahibi bekleniyor…' : 'Bir oyuncu seç.'}</p>`}</div>`;
       } else if (st.step === 'result') {
-        html += `<div class="box paper"><h3>${ctx.esc(title)} · Sonuç</h3>${opts.renderResult(ctx, st)}${!opts.noVote && st.result && st.result.counts ? `<h3 style="margin-top:16px;font-size:26px">Oylar</h3>${renderVoteBars(ctx, st, st.result.counts)}` : ''}${footerButtons(ctx, true)}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>${ctx.esc(title)} · Sonuç</h3>${opts.renderResult(ctx, st)}${!opts.noVote && st.result && st.result.counts ? `<h3 style="margin-top:16px;font-size:26px">Oylar</h3>${renderVoteBars(ctx, st, st.result.counts)}` : ''}${footerButtons(ctx, true)}</div>`;
       }
 
       ctx.container.innerHTML = html;
@@ -394,11 +447,12 @@
   /* ===================== 6. ZAMAN SAHTEKARI (timp) ===================== */
   window.okOnline.registerGame('timp', {
     minPlayers: 3,
-    async start(ctx) {
+    async start(ctx, startOpts) {
       const ps = ctx.players;
       const order = ps.map(p => p.uid);
       const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
       const roundId = makeRoundId();
+      const roundNum = (startOpts && startOpts.roundNum) ? startOpts.roundNum : 1;
       const targetSec = 10 + ctx.rnd(21);
       const badUid = ctx.pick(order);
       const secrets = {};
@@ -414,6 +468,8 @@
       await ctx.setState({
         type: 'timp',
         roundId,
+        roundNum,
+        maxRounds: MAX_ROLE_ROUNDS,
         step: 'cards',
         order,
         names,
@@ -440,11 +496,14 @@
         return;
       }
       syncCardToggle(st.roundId);
+      const roundTag = `<p style="margin-bottom:4px">Tur ${st.roundNum || 1} / ${st.maxRounds || MAX_ROLE_ROUNDS}</p>`;
       let html = '';
-      if (st.step !== 'result') html += renderSecretBox(ctx);
+      if (st.step !== 'result' && st.step !== 'final') html += renderSecretBox(ctx);
 
-      if (st.step === 'cards') {
-        html += `<div class="box paper"><h3>Zaman Sahtekarı</h3><p>Herkes gizli kartına baksın. Ev sahibi başlattığında herkes içinden sayıp "Süre doldu"ya basacak.</p>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="begin-count" style="--c:#d9a33a">Sayımı başlat</button></div>' : '<p class="oda-wait">Ev sahibinin sayımı başlatması bekleniyor…</p>'}</div>`;
+      if (st.step === 'final') {
+        html += renderRoleFinal(ctx, 'Zaman Sahtekarı', st);
+      } else if (st.step === 'cards') {
+        html += `<div class="box paper">${roundTag}<h3>Zaman Sahtekarı</h3><p>Herkes gizli kartına baksın. Ev sahibi başlattığında herkes içinden sayıp "Süre doldu"ya basacak.</p>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="begin-count" style="--c:#d9a33a">Sayımı başlat</button></div>' : '<p class="oda-wait">Ev sahibinin sayımı başlatması bekleniyor…</p>'}</div>`;
       } else if (st.step === 'count') {
         const myStopped = !!(ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === 'count');
         const doneCount = Object.keys(st.stoppedUids || {}).length;
@@ -525,11 +584,12 @@
   /* ===================== 7. GÖZ KIRPAN HIRSIZ (kill) ===================== */
   window.okOnline.registerGame('kill', {
     minPlayers: 4,
-    async start(ctx) {
+    async start(ctx, startOpts) {
       const ps = ctx.players;
       const order = ps.map(p => p.uid);
       const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
       const roundId = makeRoundId();
+      const roundNum = (startOpts && startOpts.roundNum) ? startOpts.roundNum : 1;
       const sh = ctx.shuffle(order);
       const thiefUid = sh[0];
       const watchUid = sh[1];
@@ -548,6 +608,8 @@
       await ctx.setState({
         type: 'kill',
         roundId,
+        roundNum,
+        maxRounds: MAX_ROLE_ROUNDS,
         step: 'play',
         order,
         names,
@@ -570,20 +632,23 @@
       }
       syncCardToggle(st.roundId);
       const elim = st.eliminated || {};
+      const roundTag = `<p style="margin-bottom:4px">Tur ${st.roundNum || 1} / ${st.maxRounds || MAX_ROLE_ROUNDS}</p>`;
       let html = '';
 
-      if (st.step === 'play') {
+      if (st.step === 'final') {
+        html += renderRoleFinal(ctx, 'Göz Kırpan Hırsız', st);
+      } else if (st.step === 'play') {
         html += renderSecretBox(ctx);
         const myOut = !!elim[ctx.myUid];
         const rows = (st.order || []).map(uid => {
           const out = !!elim[uid];
           return `<li class="${out ? 'oda-dead' : ''}"><span class="oda-nm">${ctx.esc(nameOf(st, uid))}</span><span>${out ? 'Cüzdanım!' : 'Oyunda'}</span></li>`;
         }).join('');
-        html += `<div class="box paper"><h3>Göz Kırpan Hırsız</h3><p>Bekçi kendini tanıtsın. Hırsız sana göz kırptıysa 5 saniye bekleyip düğmeye bas:</p><div class="picks" style="margin:12px 0"><button type="button" data-r-act="wallet" style="--c:#b5473b;width:100%" ${myOut ? 'disabled' : ''}>${myOut ? 'Cüzdanın çalındı (Elendin)' : 'Cüzdanım! (Elendim)'}</button></div><ul class="oda-list">${rows}</ul>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="reveal" style="--c:#d9a33a">Hırsızı açıkla</button></div>' : '<p class="oda-wait">Bekçi hırsızı bulunca ev sahibi sonucu açar.</p>'}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>Göz Kırpan Hırsız</h3><p>Bekçi kendini tanıtsın. Hırsız sana göz kırptıysa 5 saniye bekleyip düğmeye bas:</p><div class="picks" style="margin:12px 0"><button type="button" data-r-act="wallet" style="--c:#b5473b;width:100%" ${myOut ? 'disabled' : ''}>${myOut ? 'Cüzdanın çalındı (Elendin)' : 'Cüzdanım! (Elendim)'}</button></div><ul class="oda-list">${rows}</ul>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="reveal" style="--c:#d9a33a">Hırsızı açıkla</button></div>' : '<p class="oda-wait">Bekçi hırsızı bulunca ev sahibi sonucu açar.</p>'}</div>`;
       } else {
         const r = st.result || {};
         const elimNames = (st.order || []).filter(u => elim[u]).map(u => nameOf(st, u));
-        html += `<div class="box paper"><h3>Göz Kırpan Hırsız · Sonuç</h3><p>Hırsız:</p><div class="oda-tm">${ctx.esc(r.thiefName || '?')}</div><p>Bekçi: <b>${ctx.esc(r.watchName || '—')}</b></p><p style="margin-top:6px">Cüzdanı çalınanlar: ${ctx.esc(elimNames.length ? elimNames.join(', ') : 'Kimse')}</p>${footerButtons(ctx, true)}</div>`;
+        html += `<div class="box paper">${roundTag}<h3>Göz Kırpan Hırsız · Sonuç</h3><p>Hırsız:</p><div class="oda-tm">${ctx.esc(r.thiefName || '?')}</div><p>Bekçi: <b>${ctx.esc(r.watchName || '—')}</b></p><p style="margin-top:6px">Cüzdanı çalınanlar: ${ctx.esc(elimNames.length ? elimNames.join(', ') : 'Kimse')}</p>${footerButtons(ctx, true)}</div>`;
       }
 
       ctx.container.innerHTML = html;
@@ -611,11 +676,12 @@
   /* ===================== 8. KURT VE ÇOBAN (wolf) ===================== */
   window.okOnline.registerGame('wolf', {
     minPlayers: 5,
-    async start(ctx) {
+    async start(ctx, startOpts) {
       const ps = ctx.players;
       const order = ps.map(p => p.uid);
       const names = Object.fromEntries(ps.map(p => [p.uid, p.name || 'Oyuncu']));
       const roundId = makeRoundId();
+      const roundNum = (startOpts && startOpts.roundNum) ? startOpts.roundNum : 1;
       const n = order.length;
       const wolfCount = Math.max(1, Math.round(n / 4));
       const pool = ctx.shuffle([
@@ -656,6 +722,8 @@
       await ctx.setState({
         type: 'wolf',
         roundId,
+        roundNum,
+        maxRounds: MAX_ROLE_ROUNDS,
         step: 'cards',
         night: 0,
         order,
@@ -704,15 +772,17 @@
       const nc = hd && hd.nightChoices && hd.nightChoices[String(st.night || 0)];
 
       let html = '';
-      if (st.step !== 'result') {
+      if (st.step !== 'result' && st.step !== 'final') {
         const extraCheck = (myRole === 'Bekçi' && ctx.secret && ctx.secret.lastCheck)
           ? `<div class="oda-desc" style="margin-top:8px;color:var(--ink)"><b>Gece ${ctx.secret.lastCheck.night} kontrolü:</b> ${ctx.esc(ctx.secret.lastCheck.name)} — <b>${ctx.secret.lastCheck.isWolf ? 'KURT!' : 'Kurt değil'}</b></div>`
           : '';
         html += renderSecretBox(ctx, extraCheck);
       }
 
-      if (st.step === 'cards') {
-        html += `<div class="box paper"><h3>Kurt ve Çoban</h3><p>Herkes gizli rolünü görsün. Kurtlar birbirini kartında görür. Hazır olunca gece başlar.</p>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="start-night" style="--c:#d9a33a">1. Geceyi başlat</button></div>' : '<p class="oda-wait">Ev sahibinin geceyi başlatması bekleniyor…</p>'}</div>`;
+      if (st.step === 'final') {
+        html += renderRoleFinal(ctx, 'Kurt ve Çoban', st);
+      } else if (st.step === 'cards') {
+        html += `<div class="box paper"><p style="margin-bottom:4px">Tur ${st.roundNum || 1} / ${st.maxRounds || MAX_ROLE_ROUNDS}</p><h3>Kurt ve Çoban</h3><p>Herkes gizli rolünü görsün. Kurtlar birbirini kartında görür. Hazır olunca gece başlar.</p>${ctx.isHost ? '<div class="picks" style="margin-top:12px"><button type="button" data-r-act="start-night" style="--c:#d9a33a">1. Geceyi başlat</button></div>' : '<p class="oda-wait">Ev sahibinin geceyi başlatması bekleniyor…</p>'}</div>`;
       } else if (st.step === 'night_wolf') {
         const myPick = (ctx.myInput && ctx.myInput.roundId === st.roundId && ctx.myInput.step === 'night_wolf' && ctx.myInput.night === st.night) ? ctx.myInput.target : '';
         let body = `<p>Gece ${st.night}: Herkes beklesin; kurtlar sürüden bir hedef seçiyor…</p>`;
@@ -880,7 +950,7 @@
             nextAlive[top[0]] = false;
             log = `Köy oylamasıyla ${nameOf(st, top[0])} oyundan çıkarıldı.`;
           }
-          const winner = checkWinner(nextAlive, deal);
+          const winner = checkWinner(nextAlive, deal) || ((st.night || 0) >= MAX_ROLE_ROUNDS ? '5. gece sonunda berabere!' : '');
           await ctx.clearInputs();
           if (winner) {
             await ctx.setState({
@@ -895,6 +965,15 @@
         },
         'force-end': async () => {
           if (!ctx.isHost) return;
+          const ok = typeof ctx.confirm === 'function'
+            ? await ctx.confirm({
+              title: 'Oyunu bitir',
+              message: 'Oyunu şimdi bitirmek istiyor musun?',
+              yesLabel: 'Evet',
+              noLabel: 'Hayır',
+            })
+            : true;
+          if (!ok) return;
           const deal = hostDeals.get(st.roundId);
           await ctx.setState({
             ...st,

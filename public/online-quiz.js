@@ -26,17 +26,29 @@
     return String(s || '').trim().toLocaleLowerCase('tr-TR');
   }
 
+  function elapsedOf(sub, hr) {
+    if (!sub) return Infinity;
+    if (typeof sub.elapsedMs === 'number') return sub.elapsedMs;
+    if (typeof sub.receivedAt === 'number' && hr && typeof hr.startedAt === 'number') {
+      return Math.max(0, sub.receivedAt - hr.startedAt);
+    }
+    return Infinity;
+  }
+
   /* ===================== 1. KİM DAHA OLASI? (likely) ===================== */
   window.okOnline.registerRoundGame('likely', {
     minPlayers: 2,
     scored: false,
+    timerSec: 20,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.LIKELY || [], used);
       return { prompt: { q: p.item }, used: p.used };
     },
-    renderAnswer(ctx, st, { myIn }) {
-      const picked = myIn ? myIn.value : '';
-      const btns = (st.order || []).map(uid => `<button type="button" data-q-act="pick" data-q-val="${ctx.esc(uid)}" aria-pressed="${picked === uid ? 'true' : 'false'}"><span>${ctx.esc(nameOf(st, uid))}</span><span>${picked === uid ? 'Seçildi ✓' : ''}</span></button>`).join('');
+    renderAnswer(ctx, st, { myIn, expired, passed }) {
+      const picked = myIn && !passed ? myIn.value : '';
+      const locked = expired || passed;
+      const btns = (st.order || []).map(uid => `<button type="button" data-q-lock data-q-act="pick" data-q-val="${ctx.esc(uid)}" aria-pressed="${picked === uid ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span>${ctx.esc(nameOf(st, uid))}</span><span>${picked === uid ? 'Seçildi ✓' : ''}</span></button>`).join('');
       return `<p style="color:var(--ink);font-size:21px;margin:6px 0 12px">${ctx.esc(st.prompt.q)}</p><div class="oda-votes">${btns}</div>`;
     },
     onAction(ctx, st, { act, val, sendAnswer }) {
@@ -45,7 +57,7 @@
     scoreRound(ctx, st, hr) {
       const counts = {};
       Object.values(hr.submissions || {}).forEach(s => {
-        if (s && s.value) counts[s.value] = (counts[s.value] || 0) + 1;
+        if (s && !s.passed && s.value) counts[s.value] = (counts[s.value] || 0) + 1;
       });
       return { deltas: {}, reveal: { q: st.prompt.q, counts } };
     },
@@ -68,16 +80,19 @@
   window.okOnline.registerRoundGame('wyr', {
     minPlayers: 2,
     scored: false,
+    timerSec: 20,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.WYR || [], used);
       const parts = String(p.item || '').split(', ');
       return { prompt: { a: parts[0] || p.item, b: parts.slice(1).join(', ') || 'Diğeri' }, used: p.used };
     },
-    renderAnswer(ctx, st, { myIn }) {
-      const picked = myIn ? myIn.value : '';
+    renderAnswer(ctx, st, { myIn, expired, passed }) {
+      const picked = myIn && !passed ? myIn.value : '';
+      const locked = expired || passed;
       return `<div class="oda-votes" style="margin-top:10px">
-        <button type="button" data-q-act="pick" data-q-val="A" aria-pressed="${picked === 'A' ? 'true' : 'false'}"><span><b>A:</b> ${ctx.esc(st.prompt.a)}</span><span>${picked === 'A' ? '✓' : ''}</span></button>
-        <button type="button" data-q-act="pick" data-q-val="B" aria-pressed="${picked === 'B' ? 'true' : 'false'}"><span><b>B:</b> ${ctx.esc(st.prompt.b)}</span><span>${picked === 'B' ? '✓' : ''}</span></button>
+        <button type="button" data-q-lock data-q-act="pick" data-q-val="A" aria-pressed="${picked === 'A' ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span><b>A:</b> ${ctx.esc(st.prompt.a)}</span><span>${picked === 'A' ? '✓' : ''}</span></button>
+        <button type="button" data-q-lock data-q-act="pick" data-q-val="B" aria-pressed="${picked === 'B' ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span><b>B:</b> ${ctx.esc(st.prompt.b)}</span><span>${picked === 'B' ? '✓' : ''}</span></button>
       </div>`;
     },
     onAction(ctx, st, { act, val, sendAnswer }) {
@@ -86,8 +101,9 @@
     scoreRound(ctx, st, hr) {
       let a = 0, b = 0;
       Object.values(hr.submissions || {}).forEach(s => {
-        if (s && s.value === 'A') a++;
-        else if (s && s.value === 'B') b++;
+        if (!s || s.passed) return;
+        if (s.value === 'A') a++;
+        else if (s.value === 'B') b++;
       });
       return { deltas: {}, reveal: { aText: st.prompt.a, bText: st.prompt.b, a, b } };
     },
@@ -109,6 +125,9 @@
   window.okOnline.registerRoundGame('fof', {
     minPlayers: 2,
     scored: true,
+    timerSec: 20,
+    maxRounds: 10,
+    lockFirstAnswer: true,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.FACTS || [], used);
       const [text, isTrue, explanation] = p.item;
@@ -118,11 +137,12 @@
         used: p.used,
       };
     },
-    renderAnswer(ctx, st, { myIn }) {
-      const picked = myIn ? myIn.value : null;
+    renderAnswer(ctx, st, { myIn, expired, passed }) {
+      const picked = myIn && !passed ? myIn.value : null;
+      const locked = Boolean(myIn) || expired || passed;
       return `<p style="color:var(--ink);font-size:21px;margin:8px 0 12px">${ctx.esc(st.prompt.text)}</p><div class="oda-votes">
-        <button type="button" data-q-act="pick" data-q-val="1" aria-pressed="${picked === 1 ? 'true' : 'false'}"><span>Doğru</span><span>${picked === 1 ? 'Seçildi ✓' : ''}</span></button>
-        <button type="button" data-q-act="pick" data-q-val="0" aria-pressed="${picked === 0 ? 'true' : 'false'}"><span>Uydurma</span><span>${picked === 0 ? 'Seçildi ✓' : ''}</span></button>
+        <button type="button" data-q-lock data-q-act="pick" data-q-val="1" aria-pressed="${picked === 1 ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span>Doğru</span><span>${picked === 1 ? 'Seçildi ✓' : ''}</span></button>
+        <button type="button" data-q-lock data-q-act="pick" data-q-val="0" aria-pressed="${picked === 0 ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span>Uydurma</span><span>${picked === 0 ? 'Seçildi ✓' : ''}</span></button>
       </div>`;
     },
     onAction(ctx, st, { act, val, sendAnswer }) {
@@ -130,13 +150,16 @@
     },
     scoreRound(ctx, st, hr) {
       const correct = hr.secret.isTrue;
-      const deltas = {};
-      const winners = [];
+      const correctEntries = [];
       Object.entries(hr.submissions || {}).forEach(([uid, s]) => {
-        if (s && s.value === correct) {
-          deltas[uid] = 1;
-          winners.push(nameOf(st, uid));
+        if (s && !s.passed && s.value === correct) {
+          correctEntries.push({ uid, elapsedMs: elapsedOf(s, hr), basePts: 1 });
         }
+      });
+      const { bonuses, fastest, sorted } = ctx.rankSpeedBonus(correctEntries);
+      const deltas = {};
+      sorted.forEach(c => {
+        deltas[c.uid] = 1 + (bonuses[c.uid] || 0);
       });
       return {
         deltas,
@@ -144,13 +167,16 @@
           text: st.prompt.text,
           isTrue: correct,
           explanation: hr.secret.explanation || '',
-          winners,
+          winners: sorted.map(c => ({ name: nameOf(st, c.uid), pts: deltas[c.uid] })),
+          fastest: fastest ? { name: nameOf(st, fastest.uid), pts: fastest.totalPts } : null,
         },
       };
     },
     renderReveal(ctx, st) {
       const r = st.reveal || {};
-      return `<p style="margin-bottom:6px">${ctx.esc(r.text || '')}</p><div class="oda-tm">${r.isTrue ? 'Doğru' : 'Uydurma'}</div><p style="color:var(--ink)">${ctx.esc(r.explanation || '')}</p><p style="margin-top:10px"><b>+1 puan alanlar:</b> ${ctx.esc((r.winners || []).length ? r.winners.join(', ') : 'Kimse')}</p>`;
+      const winList = (r.winners || []).map(w => `${w.name} (+${w.pts})`).join(', ');
+      const fastHtml = r.fastest ? `<p style="margin-top:6px"><span class="oda-badge">En hızlı: ${ctx.esc(r.fastest.name)} +${r.fastest.pts}</span> <small style="color:var(--soft)">(hız bonusu: 1. +2, 2. +1)</small></p>` : '';
+      return `<p style="margin-bottom:6px">${ctx.esc(r.text || '')}</p><div class="oda-tm">${r.isTrue ? 'Doğru' : 'Uydurma'}</div><p style="color:var(--ink)">${ctx.esc(r.explanation || '')}</p><p style="margin-top:10px"><b>Doğru bilenler:</b> ${ctx.esc(winList || 'Kimse')}</p>${fastHtml}`;
     },
   });
 
@@ -159,6 +185,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 20,
+    maxRounds: 10,
     lockFirstAnswer: true,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.QUIZ || [], used);
@@ -170,9 +197,9 @@
         used: p.used,
       };
     },
-    renderAnswer(ctx, st, { myIn, expired }) {
-      const picked = myIn ? myIn.value : '';
-      const locked = Boolean(picked) || expired;
+    renderAnswer(ctx, st, { myIn, expired, passed }) {
+      const picked = myIn && !passed ? myIn.value : '';
+      const locked = Boolean(myIn) || expired || passed;
       const btns = (st.prompt.options || []).map((opt, idx) => `<button type="button" data-q-lock data-q-act="pick" data-q-val="${idx}" aria-pressed="${picked === opt ? 'true' : 'false'}" ${locked ? 'disabled' : ''}><span>${ctx.esc(opt)}</span><span>${picked === opt ? 'Seçildi ✓' : ''}</span></button>`).join('');
       return `<p style="color:var(--ink);font-size:21px;margin:4px 0 12px">${ctx.esc(st.prompt.q)}</p><div class="oda-votes">${btns}</div>`;
     },
@@ -183,31 +210,32 @@
     },
     scoreRound(ctx, st, hr) {
       const correct = hr.secret.correct;
-      const correctSubs = [];
+      const correctEntries = [];
       Object.entries(hr.submissions || {}).forEach(([uid, s]) => {
-        if (s && s.value === correct) {
-          correctSubs.push({ uid, receivedAt: s.receivedAt || Infinity });
+        if (s && !s.passed && s.value === correct) {
+          correctEntries.push({ uid, elapsedMs: elapsedOf(s, hr), basePts: 1 });
         }
       });
-      correctSubs.sort((a, b) => a.receivedAt - b.receivedAt);
-      const fastestUid = correctSubs.length ? correctSubs[0].uid : '';
+      const { bonuses, fastest, sorted } = ctx.rankSpeedBonus(correctEntries);
       const deltas = {};
-      correctSubs.forEach(c => {
-        deltas[c.uid] = c.uid === fastestUid ? 2 : 1;
+      sorted.forEach(c => {
+        deltas[c.uid] = 1 + (bonuses[c.uid] || 0);
       });
       return {
         deltas,
         reveal: {
           q: st.prompt.q,
           correct,
-          correctNames: correctSubs.map(c => nameOf(st, c.uid)),
-          fastestName: fastestUid ? nameOf(st, fastestUid) : '',
+          winners: sorted.map(c => ({ name: nameOf(st, c.uid), pts: deltas[c.uid] })),
+          fastest: fastest ? { name: nameOf(st, fastest.uid), pts: fastest.totalPts } : null,
         },
       };
     },
     renderReveal(ctx, st) {
       const r = st.reveal || {};
-      return `<p>${ctx.esc(r.q || '')}</p><div class="oda-tm" style="font-size:clamp(32px,9vw,46px)">${ctx.esc(r.correct || '')}</div><p><b>Doğru bilenler (+1):</b> ${ctx.esc((r.correctNames || []).length ? r.correctNames.join(', ') : 'Kimse')}</p>${r.fastestName ? `<p style="margin-top:6px"><span class="oda-badge">En hızlı +1 bonus</span> <b>${ctx.esc(r.fastestName)}</b></p>` : ''}`;
+      const winList = (r.winners || []).map(w => `${w.name} (+${w.pts})`).join(', ');
+      const fastHtml = r.fastest ? `<p style="margin-top:6px"><span class="oda-badge">En hızlı: ${ctx.esc(r.fastest.name)} +${r.fastest.pts}</span> <small style="color:var(--soft)">(hız bonusu: 1. +2, 2. +1)</small></p>` : '';
+      return `<p>${ctx.esc(r.q || '')}</p><div class="oda-tm" style="font-size:clamp(32px,9vw,46px)">${ctx.esc(r.correct || '')}</div><p><b>Doğru bilenler:</b> ${ctx.esc(winList || 'Kimse')}</p>${fastHtml}`;
     },
   });
 
@@ -215,6 +243,8 @@
   window.okOnline.registerRoundGame('est', {
     minPlayers: 2,
     scored: true,
+    timerSec: 25,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.EST || [], used);
       const [q, answer, note] = p.item;
@@ -224,12 +254,13 @@
         used: p.used,
       };
     },
-    renderAnswer(ctx, st, { myIn, draft }) {
-      const submitted = myIn && myIn.value != null ? String(myIn.value) : '';
+    renderAnswer(ctx, st, { myIn, expired, passed, draft }) {
+      const submitted = myIn && !passed && myIn.value != null ? String(myIn.value) : '';
       const curVal = draft.num != null ? draft.num : submitted;
+      const locked = expired || passed;
       return `<p style="color:var(--ink);font-size:21px;margin:8px 0 12px">${ctx.esc(st.prompt.q)}</p>
-        <input class="oda-ans" id="odaEstIn" type="number" inputmode="decimal" placeholder="Tahminini yaz…" value="${ctx.esc(curVal)}" autocomplete="off">
-        <div class="picks" style="margin-top:10px"><button type="button" data-q-act="submit-est" style="--c:#d9a33a">${submitted ? 'Tahmini güncelle' : 'Tahmini gönder'}</button></div>
+        <input class="oda-ans" data-q-lock id="odaEstIn" type="number" inputmode="decimal" placeholder="Tahminini yaz…" value="${ctx.esc(curVal)}" ${locked ? 'disabled' : ''} autocomplete="off">
+        <div class="picks" style="margin-top:10px"><button type="button" data-q-lock data-q-act="submit-est" style="--c:#d9a33a" ${locked ? 'disabled' : ''}>${submitted ? 'Tahmini güncelle' : 'Tahmini gönder'}</button></div>
         ${submitted ? `<p style="margin-top:6px">Gönderdiğin tahmin: <b>${ctx.esc(submitted)}</b></p>` : ''}`;
     },
     onInputChange(e, draft) {
@@ -251,25 +282,41 @@
       const ans = hr.secret.answer;
       const guesses = [];
       Object.entries(hr.submissions || {}).forEach(([uid, s]) => {
-        if (s && typeof s.value === 'number' && !Number.isNaN(s.value)) {
-          guesses.push({ uid, name: nameOf(st, uid), val: s.value, diff: Math.abs(s.value - ans) });
+        if (s && !s.passed && typeof s.value === 'number' && !Number.isNaN(s.value)) {
+          guesses.push({
+            uid,
+            name: nameOf(st, uid),
+            val: s.value,
+            diff: Math.abs(s.value - ans),
+            elapsedMs: elapsedOf(s, hr),
+          });
         }
       });
-      guesses.sort((a, b) => a.diff - b.diff);
-      const deltas = {};
+      guesses.sort((a, b) => a.diff - b.diff || a.elapsedMs - b.elapsedMs);
+      const scoringEntries = [];
+      const baseMap = {};
       if (guesses.length) {
         const bestDiff = guesses[0].diff;
         guesses.forEach(g => {
-          if (g.diff === 0) deltas[g.uid] = 2;
-          else if (bestDiff > 0 && g.diff === bestDiff) deltas[g.uid] = 1;
+          const base = g.diff === 0 ? 2 : (bestDiff > 0 && g.diff === bestDiff ? 1 : 0);
+          if (base > 0) {
+            baseMap[g.uid] = base;
+            scoringEntries.push({ uid: g.uid, elapsedMs: g.elapsedMs, basePts: base });
+          }
         });
       }
+      const { bonuses, fastest } = ctx.rankSpeedBonus(scoringEntries);
+      const deltas = {};
+      Object.entries(baseMap).forEach(([uid, base]) => {
+        deltas[uid] = base + (bonuses[uid] || 0);
+      });
       return {
         deltas,
         reveal: {
           q: st.prompt.q,
           answer: ans,
           note: hr.secret.note || '',
+          fastest: fastest ? { name: nameOf(st, fastest.uid), pts: fastest.totalPts } : null,
           guesses: guesses.map(g => ({ name: g.name, val: g.val, pts: deltas[g.uid] || 0 })),
         },
       };
@@ -278,7 +325,8 @@
       const r = st.reveal || {};
       const ansStr = typeof r.answer === 'number' ? r.answer.toLocaleString('tr-TR') : String(r.answer || '?');
       const rows = (r.guesses || []).map(g => `<li><span>${ctx.esc(g.name)}: ${ctx.esc(g.val.toLocaleString('tr-TR'))}</span><b>${g.pts ? `+${g.pts}` : '0'}</b></li>`).join('');
-      return `<p>${ctx.esc(r.q || '')}</p><div class="oda-tm">${ctx.esc(ansStr)}</div>${r.note ? `<p style="margin-bottom:10px">${ctx.esc(r.note)}</p>` : ''}${rows ? `<ul class="oda-sb">${rows}</ul>` : '<p>Kimse tahmin göndermedi.</p>'}`;
+      const fastHtml = r.fastest ? `<p style="margin-top:8px"><span class="oda-badge">En hızlı: ${ctx.esc(r.fastest.name)} +${r.fastest.pts}</span></p>` : '';
+      return `<p>${ctx.esc(r.q || '')}</p><div class="oda-tm">${ctx.esc(ansStr)}</div>${r.note ? `<p style="margin-bottom:10px">${ctx.esc(r.note)}</p>` : ''}${rows ? `<ul class="oda-sb">${rows}</ul>` : '<p>Kimse tahmin göndermedi.</p>'}${fastHtml}`;
     },
   });
 
@@ -286,17 +334,20 @@
   window.okOnline.registerRoundGame('comedy', {
     minPlayers: 2,
     scored: true,
+    timerSec: 60,
+    maxRounds: 5,
     nextAfterAnswerLabel: 'Oylamaya geç',
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.COMEDY || [], used);
       return { prompt: { q: p.item }, secret: { authors: {} }, used: p.used };
     },
-    renderAnswer(ctx, st, { myIn, draft }) {
-      const submitted = myIn && myIn.value ? String(myIn.value) : '';
+    renderAnswer(ctx, st, { myIn, expired, passed, draft }) {
+      const submitted = myIn && !passed && myIn.value ? String(myIn.value) : '';
       const curVal = draft.text != null ? draft.text : submitted;
+      const locked = expired || passed;
       return `<p style="color:var(--ink);font-size:21px;margin:8px 0 12px">${ctx.esc(st.prompt.q)}</p>
-        <input class="oda-ans" id="odaComIn" type="text" maxlength="120" placeholder="En komik cevabını yaz…" value="${ctx.esc(curVal)}" autocomplete="off">
-        <div class="picks" style="margin-top:10px"><button type="button" data-q-act="submit-com" style="--c:#d9a33a">${submitted ? 'Cevabı güncelle' : 'Cevabı gönder'}</button></div>
+        <input class="oda-ans" data-q-lock id="odaComIn" type="text" maxlength="120" placeholder="En komik cevabını yaz…" value="${ctx.esc(curVal)}" ${locked ? 'disabled' : ''} autocomplete="off">
+        <div class="picks" style="margin-top:10px"><button type="button" data-q-lock data-q-act="submit-com" style="--c:#d9a33a" ${locked ? 'disabled' : ''}>${submitted ? 'Cevabı güncelle' : 'Cevabı gönder'}</button></div>
         ${submitted ? `<p style="margin-top:6px">Gönderilen: <b>${ctx.esc(submitted)}</b></p>` : ''}`;
     },
     onInputChange(e, draft) {
@@ -322,8 +373,15 @@
     },
     async afterAnswer(ctx, st, hr) {
       const entries = Object.entries(hr.submissions || {})
+        .filter(([, s]) => s && !s.passed)
         .map(([uid, s]) => ({ uid, text: String((s && s.value) || '').trim() }))
         .filter(x => x.text);
+      if (!entries.length && typeof ctx.finishToReveal === 'function') {
+        hr.secret.authors = {};
+        hr.secret.anonList = [];
+        await ctx.finishToReveal({});
+        return;
+      }
       const shuffled = ctx.shuffle(entries);
       const anonList = [];
       const authors = {};
@@ -364,7 +422,6 @@
       Object.entries(votes || {}).forEach(([voterUid, v]) => {
         const aid = v && v.value;
         if (!aid || !authors[aid]) return;
-        // Enforce server/host-side: cannot vote for own answer
         if (authors[aid] === voterUid) return;
         counts[aid] = (counts[aid] || 0) + 1;
       });
@@ -376,24 +433,42 @@
         votes: counts[item.id] || 0,
       })).sort((a, b) => b.votes - a.votes);
       const topVotes = ranked.length ? ranked[0].votes : 0;
-      const deltas = {};
+      const winEntries = [];
       if (topVotes > 0) {
         ranked.forEach(item => {
-          if (item.votes === topVotes && item.uid) deltas[item.uid] = 1;
+          if (item.votes === topVotes && item.uid) {
+            winEntries.push({
+              uid: item.uid,
+              elapsedMs: elapsedOf(hr.submissions && hr.submissions[item.uid], hr),
+              basePts: 1,
+            });
+          }
         });
       }
+      const { bonuses, fastest } = ctx.rankSpeedBonus(winEntries);
+      const deltas = {};
+      winEntries.forEach(w => {
+        deltas[w.uid] = 1 + (bonuses[w.uid] || 0);
+      });
       return {
         deltas,
         reveal: {
           q: st.prompt.q,
-          items: ranked.map(x => ({ text: x.text, name: x.name, votes: x.votes, won: topVotes > 0 && x.votes === topVotes })),
+          fastest: fastest ? { name: nameOf(st, fastest.uid), pts: fastest.totalPts } : null,
+          items: ranked.map(x => ({
+            text: x.text,
+            name: x.name,
+            votes: x.votes,
+            pts: deltas[x.uid] || 0,
+          })),
         },
       };
     },
     renderReveal(ctx, st) {
       const r = st.reveal || {};
-      const rows = (r.items || []).map(x => `<li><span>${ctx.esc(x.text)}<br><small style="color:var(--soft)">${ctx.esc(x.name)}${x.won ? ' · +1 puan' : ''}</small></span><b>${x.votes} oy</b></li>`).join('');
-      return `<p style="margin-bottom:10px">${ctx.esc(r.q || '')}</p>${rows ? `<ul class="oda-sb">${rows}</ul>` : '<p>Cevap gönderilmedi.</p>'}`;
+      const rows = (r.items || []).map(x => `<li><span>${ctx.esc(x.text)}<br><small style="color:var(--soft)">${ctx.esc(x.name)}${x.pts ? ` · +${x.pts} puan` : ''}</small></span><b>${x.votes} oy</b></li>`).join('');
+      const fastHtml = r.fastest ? `<p style="margin-top:8px"><span class="oda-badge">En hızlı: ${ctx.esc(r.fastest.name)} +${r.fastest.pts}</span></p>` : '';
+      return `<p style="margin-bottom:10px">${ctx.esc(r.q || '')}</p>${rows ? `<ul class="oda-sb">${rows}</ul>` : '<p>Cevap gönderilmedi.</p>'}${fastHtml}`;
     },
   });
 
@@ -402,6 +477,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 60,
+    maxRounds: 5,
     nextAfterAnswerLabel: 'Cevapları kontrol et',
     createRound(ctx) {
       const letters = ctx.content.LETTERS || 'ABCDEFGHİKLMNOPRSTUVYZ';
@@ -409,14 +485,15 @@
       const cats = ctx.shuffle(ctx.content.CATS || []).slice(0, 5);
       return { prompt: { letter: L, cats }, secret: {} };
     },
-    renderAnswer(ctx, st, { myIn, expired, draft }) {
-      const saved = (myIn && Array.isArray(myIn.value)) ? myIn.value : null;
+    renderAnswer(ctx, st, { myIn, expired, passed, draft }) {
+      const saved = (myIn && !passed && Array.isArray(myIn.value)) ? myIn.value : null;
       const cats = st.prompt.cats || [];
+      const locked = expired || passed;
       const fields = cats.map((cat, idx) => {
         const cur = draft[`c${idx}`] != null ? draft[`c${idx}`] : (saved ? saved[idx] || '' : '');
-        return `<label style="display:grid;gap:4px;margin-bottom:8px;position:relative"><span>${ctx.esc(cat)}</span><input class="oda-ans" data-q-lock data-lcat="${idx}" type="text" maxlength="40" placeholder="${ctx.esc(st.prompt.letter)} ile başlayan…" value="${ctx.esc(cur)}" ${expired ? 'disabled' : ''} autocomplete="off"></label>`;
+        return `<label style="display:grid;gap:4px;margin-bottom:8px;position:relative"><span>${ctx.esc(cat)}</span><input class="oda-ans" data-q-lock data-lcat="${idx}" type="text" maxlength="40" placeholder="${ctx.esc(st.prompt.letter)} ile başlayan…" value="${ctx.esc(cur)}" ${locked ? 'disabled' : ''} autocomplete="off"></label>`;
       }).join('');
-      return `<div style="display:flex;align-items:center;gap:14px;margin:4px 0 12px;position:relative"><div class="oda-tm" style="margin:0;font-size:64px">${ctx.esc(st.prompt.letter)}</div><p style="margin:0">Bu harfle başlayan 5 kelime yaz ve süre dolmadan gönder!</p></div>${fields}<div class="picks" style="margin-top:8px"><button type="button" data-q-lock data-q-act="submit-letter" style="--c:#d9a33a" ${expired ? 'disabled' : ''}>${saved ? 'Cevapları güncelle ✓' : 'Cevapları gönder'}</button></div>`;
+      return `<div style="display:flex;align-items:center;gap:14px;margin:4px 0 12px;position:relative"><div class="oda-tm" style="margin:0;font-size:64px">${ctx.esc(st.prompt.letter)}</div><p style="margin:0">Bu harfle başlayan 5 kelime yaz ve süre dolmadan gönder!</p></div>${fields}<div class="picks" style="margin-top:8px"><button type="button" data-q-lock data-q-act="submit-letter" style="--c:#d9a33a" ${locked ? 'disabled' : ''}>${saved ? 'Cevapları güncelle ✓' : 'Cevapları gönder'}</button></div>`;
     },
     onInputChange(e, draft) {
       const idx = e.target && e.target.dataset && e.target.dataset.lcat;
@@ -445,9 +522,11 @@
       const L = st.prompt.letter;
       const cats = st.prompt.cats || [];
       const table = {};
+      const statusMap = {};
       (st.order || []).forEach(uid => {
         const sub = hr.submissions[uid];
-        const rawArr = sub && Array.isArray(sub.value) ? sub.value : [];
+        statusMap[uid] = !sub ? 'timeout' : (sub.passed ? 'pass' : 'answered');
+        const rawArr = sub && !sub.passed && Array.isArray(sub.value) ? sub.value : [];
         table[uid] = cats.map((_, idx) => {
           const word = String(rawArr[idx] || '').trim().slice(0, 40);
           const validLetter = Boolean(word) && trUpper(word).startsWith(L);
@@ -455,17 +534,20 @@
         });
       });
       hr.secret.table = table;
+      hr.secret.statusMap = statusMap;
       await ctx.clearInputs();
       await ctx.setState({
         ...st,
         step: 'veto',
         table,
+        statusMap,
         vetoCounts: {},
       });
     },
     renderVeto(ctx, st, { myIn }) {
       const cats = st.prompt.cats || [];
       const table = st.table || {};
+      const statusMap = st.statusMap || {};
       const vetoCounts = st.vetoCounts || {};
       const myVetoes = (myIn && myIn.value) || {};
       const maj = Math.floor((st.order || []).length / 2) + 1;
@@ -477,7 +559,8 @@
           const isVetoed = vc >= maj;
           const iVetoed = Boolean(myVetoes[key]);
           if (!cell.word || !cell.validLetter) {
-            return `<li class="oda-dead"><span class="oda-nm">${ctx.esc(nameOf(st, uid))}: ${ctx.esc(cell.word || '(Boş)')}</span><span>0</span></li>`;
+            const emptyLbl = statusMap[uid] === 'pass' ? 'Pas' : (statusMap[uid] === 'timeout' ? 'Süre doldu' : '(Boş)');
+            return `<li class="oda-dead"><span class="oda-nm">${ctx.esc(nameOf(st, uid))}: ${ctx.esc(cell.word || emptyLbl)}</span><span>0</span></li>`;
           }
           return `<li class="${isVetoed ? 'oda-dead' : ''}"><span class="oda-nm">${ctx.esc(nameOf(st, uid))}: <b>${ctx.esc(cell.word)}</b></span><button type="button" data-q-act="toggle-veto" data-q-val="${ctx.esc(key)}" style="min-height:34px;padding:2px 10px;border:1.5px solid var(--ink);border-radius:8px;background:${iVetoed ? 'var(--red);color:var(--paper)' : 'var(--paper)'};font-size:15px">Veto (${vc}/${maj})</button></li>`;
         }).join('');
@@ -517,20 +600,40 @@
         return { cat, scored };
       });
 
-      const roundSummary = order.map(uid => ({ name: nameOf(st, uid), pts: deltas[uid] || 0 })).sort((a, b) => b.pts - a.pts);
+      const scoringEntries = order
+        .filter(uid => deltas[uid] > 0)
+        .map(uid => ({
+          uid,
+          elapsedMs: elapsedOf(hr.submissions && hr.submissions[uid], hr),
+          basePts: deltas[uid],
+        }));
+      const { bonuses, fastest } = ctx.rankSpeedBonus(scoringEntries);
+      Object.entries(bonuses).forEach(([uid, b]) => {
+        if (b) deltas[uid] += b;
+      });
+
+      const roundSummary = order
+        .map(uid => ({ name: nameOf(st, uid), pts: deltas[uid] || 0, bonus: bonuses[uid] || 0 }))
+        .sort((a, b) => b.pts - a.pts);
       return {
         deltas,
-        reveal: { letter: st.prompt.letter, roundSummary, catBreakdown },
+        reveal: {
+          letter: st.prompt.letter,
+          roundSummary,
+          catBreakdown,
+          fastest: fastest ? { name: nameOf(st, fastest.uid), pts: fastest.totalPts, bonus: fastest.bonus } : null,
+        },
       };
     },
     renderReveal(ctx, st) {
       const r = st.reveal || {};
-      const sumRows = (r.roundSummary || []).map(x => `<li><span>${ctx.esc(x.name)}</span><b>+${x.pts}</b></li>`).join('');
+      const sumRows = (r.roundSummary || []).map(x => `<li><span>${ctx.esc(x.name)}${x.bonus ? ` <small style="color:var(--soft)">(+${x.bonus} hız)</small>` : ''}</span><b>+${x.pts}</b></li>`).join('');
       const catsHtml = (r.catBreakdown || []).map(cb => {
         const items = cb.scored.map(s => `${ctx.esc(s.name)}: ${ctx.esc(s.word)}${s.vetoed ? ' (veto)' : ''} (${s.pts})`).join(' · ');
         return `<p style="font-size:16px;margin-top:6px"><b>${ctx.esc(cb.cat)}:</b> ${items}</p>`;
       }).join('');
-      return `<p style="margin-bottom:8px">Harf: <b>${ctx.esc(r.letter || '')}</b> · Tur puanları (tek: 10, ortak: 5):</p><ul class="oda-sb">${sumRows}</ul>${catsHtml}`;
+      const fastHtml = r.fastest ? `<p style="margin-top:8px"><span class="oda-badge">En hızlı: ${ctx.esc(r.fastest.name)} +${r.fastest.pts}</span> <small style="color:var(--soft)">(hız bonusu: 1. +2, 2. +1)</small></p>` : '';
+      return `<p style="margin-bottom:8px">Harf: <b>${ctx.esc(r.letter || '')}</b> · Tur puanları (tek: 10, ortak: 5):</p><ul class="oda-sb">${sumRows}</ul>${fastHtml}${catsHtml}`;
     },
   });
 })();
