@@ -218,7 +218,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 </section>
 
 <section class="scr kraft" id="online">
-  <div class="gbar"><button class="round" data-m="home" aria-label="Ana menü">←</button><h2>Telefonlarla Oyna</h2></div>
+  <div class="gbar"><button class="round" id="odaNavBack" type="button" aria-label="Geri">←</button><h2>Telefonlarla Oyna</h2></div>
   <div class="mwrap">
     <div id="odaEntry" style="display:grid;gap:18px">
       <div class="box paper"><h3>Adın</h3><input class="oda-in" id="odaName" placeholder="Adını yaz…" maxlength="18" autocomplete="off" aria-label="Oyuncu adın"></div>
@@ -315,6 +315,16 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="drow">
       <button id="accDelCancel" type="button">Vazgeç</button>
       <button id="accDelConfirm" type="button" class="danger">Sil</button>
+    </div>
+  </div>
+</div>
+<div class="delov" id="odaConfirmModal" role="dialog" aria-modal="true" aria-labelledby="odaConfirmTitle">
+  <div class="delcard paper">
+    <h3 id="odaConfirmTitle">Odadan çık</h3>
+    <p id="odaConfirmMsg">Odadan çıkmak istiyor musun?</p>
+    <div class="drow">
+      <button id="odaConfirmNo" type="button">Hayır</button>
+      <button id="odaConfirmYes" type="button" class="danger">Evet</button>
     </div>
   </div>
 </div>
@@ -671,6 +681,11 @@ function nav(name){if(location.hash.slice(1)!==name)location.hash=name;else appl
 function applyHash(){
   if(suppress){suppress=false;return}
   const h=location.hash.slice(1);
+  if(h!=='oda-ic'&&window.okOnline&&typeof window.okOnline.isInRoom==='function'&&window.okOnline.isInRoom()){
+    try{history.pushState(null,'','#oda-ic')}catch(e){suppress=true;location.hash='oda-ic'}
+    if(typeof window.okOnline.requestBackConfirm==='function')window.okOnline.requestBackConfirm();
+    return;
+  }
   const dt=$('#detay');if(dt&&h!=='detay')dt.classList.remove('on');if(h==='detay')return;
   if(h!=='oyun'&&$('#stage').classList.contains('on'))close();
   if($('#sheet').classList.contains('on')&&h!=='oyun')sheet(false);
@@ -678,10 +693,13 @@ function applyHash(){
   if(h==='giris'){accSheet(true,true);return}
   if(h==='oyun')return;
   if(h===''){if(Date.now()-exitTry<2200){history.back();return}exitTry=Date.now();toast('Çıkmak için tekrar geri bas');location.hash='ana';return}
-  show(h==='oyunlar'?'games':h==='daha'?'more':h==='oda'?'online':'home');
+  if(h==='oda-ic'&&$('#online').classList.contains('on'))return;
+  show(h==='oyunlar'?'games':h==='daha'?'more':(h==='oda'||h==='oda-ic')?'online':'home');
 }
 addEventListener('hashchange',applyHash);
+addEventListener('popstate',()=>{if(location.hash.slice(1)!=='oda-ic'&&window.okOnline&&typeof window.okOnline.isInRoom==='function'&&window.okOnline.isInRoom()){applyHash()}});
 const initNav=()=>setTimeout(()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.hash='ana'},30);document.readyState==='complete'?initNav():addEventListener('load',initNav);
+$('#odaNavBack')?.addEventListener('click',()=>{if(window.okOnline&&typeof window.okOnline.isInRoom==='function'&&window.okOnline.isInRoom()){if(typeof window.okOnline.requestBackConfirm==='function')window.okOnline.requestBackConfirm();return}nav('ana')});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
   if(m==='games')showGames();if(m==='home')nav('ana');if(m==='back')history.back();if(m==='more')nav('daha');if(m==='online')nav('oda');if(m==='random')randomPlay();

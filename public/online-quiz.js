@@ -40,6 +40,7 @@
     minPlayers: 2,
     scored: false,
     timerSec: 20,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.LIKELY || [], used);
       return { prompt: { q: p.item }, used: p.used };
@@ -80,6 +81,7 @@
     minPlayers: 2,
     scored: false,
     timerSec: 20,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.WYR || [], used);
       const parts = String(p.item || '').split(', ');
@@ -124,6 +126,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 20,
+    maxRounds: 10,
     lockFirstAnswer: true,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.FACTS || [], used);
@@ -182,6 +185,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 20,
+    maxRounds: 10,
     lockFirstAnswer: true,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.QUIZ || [], used);
@@ -240,6 +244,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 25,
+    maxRounds: 10,
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.EST || [], used);
       const [q, answer, note] = p.item;
@@ -330,6 +335,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 60,
+    maxRounds: 5,
     nextAfterAnswerLabel: 'Oylamaya geç',
     createRound(ctx, { used }) {
       const p = pickUnused(ctx, ctx.content.COMEDY || [], used);
@@ -471,6 +477,7 @@
     minPlayers: 2,
     scored: true,
     timerSec: 60,
+    maxRounds: 5,
     nextAfterAnswerLabel: 'Cevapları kontrol et',
     createRound(ctx) {
       const letters = ctx.content.LETTERS || 'ABCDEFGHİKLMNOPRSTUVYZ';
