@@ -36,15 +36,24 @@ The page talks to the native wrapper only through `window.OyunKutusuNative` (inj
 - Rewarded ads: "3 reklam izle, 30 dakika reklamsız oyna". The user watches 3 rewarded ads in a row; after the third completed reward, all ads are off for 30 minutes (timestamp stored natively, survives restarts). Progress (0/3, 1/3, 2/3) is shown on the page.
 - The ad logic lives in a self-contained native class (`AdManager` on Android, `AdManager.swift` on iOS) plus a small JS helper, so it can be copied to other Svi App Developer apps.
 
-## Online rooms (multi-phone play, planned)
+## Online rooms (multi-phone play)
 Players can also play with each phone as its own controller: one phone hosts, the others join, everyone acts on their own phone.
 - Backend: Firebase **Realtime Database** (low latency, presence via `onDisconnect`) in the Oyun Kutusu Firebase project. Firebase **Anonymous Auth** gives every guest a uid; signed-in users (issue #4) reuse their uid.
 - The host phone is the authority: it deals roles, advances phases and computes results. No Cloud Functions.
-- Flow: "Arkadaşlarla bağlan" → host creates a room (5-character code + share link `sviapp.com/oyun-kutusu/oda/<code>` + QR) → others enter the code → lobby shows names and online dots → host picks an online-capable game and starts → at the end everyone returns to the lobby.
-- Limits: 2–12 players per room (Kızma Birader 2–4). Rooms are deleted 3 hours after the last activity.
+- Room visibility types (chosen on creation):
+  - **Özel** (default): unlisted, join by 5-character code only.
+  - **Açık**: listed publicly in the main-menu **"Oyun Odaları"** screen (`/lobbies/{code}`); anyone can join.
+  - **Şifreli**: listed in **"Oyun Odaları"** with a lock icon (🔒); requires a 4-digit password chosen by the host.
+- Flow: "Telefonlarla Oyna" → host creates a room (Özel / Açık / Şifreli, 5-character code + share link `sviapp.com/oyun-kutusu/oda/<code>`) or others browse **"Oyun Odaları"** / enter the code → lobby shows names and online dots → host picks an online-capable game and starts → late joiners wait read-only until the game ends → at the end everyone returns to the lobby.
+- Limits: 2–12 players per room (Kızma Birader 2–4). Rooms and `/lobbies` entries are deleted 3 hours after the last activity (`tool/oda_temizlik.py`).
+- Public lobby index (`/lobbies/{code}`, Açık & Şifreli rooms only; Özel never written here):
+  - `{title, type ("acik"|"sifreli"), game, players, max, inGame, createdAt, updatedAt}`
+  - Readable by signed-in users (including Anonymous Auth); writable only by the room host, validated in `database.rules.json`, and removed when the room closes or expires.
 - Data (`/rooms/{code}`):
-  - `meta`: `{host, game, phase, round, createdAt, updatedAt}`
-  - `players/{uid}`: `{name, color, joinedAt, online}`
+  - `meta`: `{host, game, phase, round, visibility, createdAt, updatedAt, lastRanking, wins}`
+  - `lock`: `{hash}` — SHA-256 hex of `code + password` for Şifreli rooms. **`.read: false`** so no client can read the hash; host writes once on creation. Joining clients first write the matching hash to `joinkeys/{uid}` (`.read: false`, write allowed only if it equals `lock/hash`); the `players/{uid}` create rule then requires `joinkeys/{auth.uid} === lock/hash`. The hash is never stored in the readable `players` node.
+  - `kicked/{uid}`: written by host on kick; `database.rules.json` blocks kicked UIDs from rejoining `players/{uid}`.
+  - `players/{uid}`: `{name, color, joinedAt, online, waiting}` — player names limited to 16 chars and passed through a Turkish/English bad-word filter; public rooms include a `"Bildir"` (`mailto:iletisim@sviapp.com`) report action.
   - `secret/{uid}`: that player's role / word / number — readable only by that uid (and writable by the host).
   - `state`: public game state (timer end time, board, revealed results).
   - `input/{uid}`: each player's vote / answer / move for the current round (player writes own, host reads all).

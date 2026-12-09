@@ -26,6 +26,57 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 </style>
 </head>
 <body>
+<style>
+.splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 24px;background:var(--noise),var(--fiber),linear-gradient(180deg,#c9a26b,#b48a52);background-color:#c9a26b;color:var(--ink);cursor:pointer;opacity:1;transition:opacity .4s ease}
+.splash.out{opacity:0;pointer-events:none}
+.splash-mid{display:flex;flex-direction:column;align-items:center;gap:16px;animation:spIn .5s ease both}
+.splash-logo{width:clamp(136px,40vw,180px);height:auto;display:block;border-radius:22%;box-shadow:0 12px 28px rgba(43,36,32,.26)}
+.splash-title{font:clamp(42px,11vw,58px)/1 "Caveat Brush","Patrick Hand",cursive;color:var(--ink);text-align:center;text-shadow:0 2px 0 rgba(251,243,223,.45)}
+.splash-sub{position:absolute;bottom:max(24px,env(safe-area-inset-bottom,24px));left:0;right:0;text-align:center;font-size:15px;letter-spacing:.4px;color:var(--ink);opacity:.72;animation:spIn .6s .12s ease both}
+@keyframes spIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+</style>
+<div class="splash" id="splash" role="button" tabindex="0" aria-label="Oyun Kutusu açılıyor, geçmek için dokun">
+  <div class="splash-mid">
+    <svg class="splash-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" aria-hidden="true">
+      <rect width="120" height="120" rx="26" fill="#fbf3df"/>
+      <rect x="10" y="86" width="100" height="10" rx="5" fill="#c39a62" stroke="#2b2420" stroke-width="2.5"/>
+      <g stroke="#2b2420" stroke-width="2.5">
+        <path d="M16 86q2-22 9-28a9 9 0 1 1 6 0q7 6 9 28z" fill="#b5473b"/>
+        <path d="M38 86q2-26 10-33a10 10 0 1 1 7 0q8 7 10 33z" fill="#3f6e8c"/>
+        <path d="M62 86q2-26 10-33a10 10 0 1 1 7 0q8 7 10 33z" fill="#d9a33a"/>
+        <path d="M84 86q2-22 9-28a9 9 0 1 1 6 0q7 6 9 28z" fill="#6b3d6e"/>
+      </g>
+      <circle cx="26" cy="48" r="2" fill="#fff" opacity=".6"/><circle cx="49" cy="42" r="2.2" fill="#fff" opacity=".6"/><circle cx="73" cy="42" r="2.2" fill="#fff" opacity=".6"/><circle cx="96" cy="48" r="2" fill="#fff" opacity=".6"/>
+    </svg>
+    <div class="splash-title">Oyun Kutusu</div>
+  </div>
+  <div class="splash-sub">Svi App Developer</div>
+</div>
+<script>
+(function(){
+  var el=document.getElementById('splash');
+  if(!el)return;
+  var h=(location.hash||'').replace(/^#/,'');
+  var hasOda=false;
+  try{hasOda=!!new URLSearchParams(location.search).get('oda')}catch(e){}
+  var seen=false;
+  try{seen=sessionStorage.getItem('ok-splash-seen')==='1'}catch(e){}
+  if(seen||hasOda||(h&&h!=='ana')){el.remove();return}
+  try{sessionStorage.setItem('ok-splash-seen','1')}catch(e){}
+  var reduced=false;
+  try{reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){}
+  var done=false;
+  var hide=function(){
+    if(done)return;done=true;clearTimeout(t);
+    if(reduced){el.remove();return}
+    el.classList.add('out');
+    setTimeout(function(){el.remove()},420);
+  };
+  el.addEventListener('click',hide);
+  el.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '||e.key==='Escape')hide()});
+  var t=setTimeout(hide,reduced?4000:3700);
+})();
+</script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3"/></filter><filter id="relief" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur in="SourceAlpha" stdDeviation="2" result="b"/><feSpecularLighting in="b" surfaceScale="5" specularConstant="1" specularExponent="20" lighting-color="#ffffff" result="sp"><fePointLight x="30" y="10" z="120"/></feSpecularLighting><feComposite in="sp" in2="SourceAlpha" operator="in" result="sp2"/><feComposite in="SourceGraphic" in2="sp2" operator="arithmetic" k1="0" k2="1" k3=".8" k4="0" result="lit"/><feOffset in="SourceAlpha" dx="3" dy="5" result="o"/><feGaussianBlur in="o" stdDeviation="3.5" result="sh"/><feFlood flood-color="#2a1a0a" flood-opacity=".5"/><feComposite in2="sh" operator="in" result="shadow"/><feMerge><feMergeNode in="shadow"/><feMergeNode in="lit"/></feMerge></filter><filter id="rough2"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="8" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
 
 <style>
@@ -82,6 +133,7 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <button class="mbtn" data-m="random" style="--c:#3f6e8c;--r:.7deg"><span class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#fbf3df" stroke-width="2.6"><rect x="8" y="8" width="24" height="24" rx="5" transform="rotate(-12 20 20)"/><g fill="#fbf3df" stroke="none"><circle cx="15" cy="16" r="2.4"/><circle cx="20" cy="20" r="2.4"/><circle cx="25" cy="24" r="2.4"/></g></svg></span><span><b>Rastgele Oyna</b><small>Kutudan bir oyun çeksin</small></span></button>
     <button class="mbtn" data-m="friends" style="--c:#b5475b;--r:-.5deg"><span class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#fbf3df" stroke-width="2.6" stroke-linecap="round"><circle cx="14" cy="15" r="5"/><circle cx="27" cy="15" r="5"/><path d="M5 32q1-9 9-9t9 9M20 26q2-3 7-3 8 0 9 9"/></svg></span><span><b>Arkadaşınla Oyna</b><small>İsimleri ekle, grup oyunlarına geç</small></span></button>
     <button class="mbtn" data-m="online" style="--c:#c4622a;--r:-.4deg"><span class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#fbf3df" stroke-width="2.4" stroke-linejoin="round"><rect x="7" y="9" width="13" height="22" rx="2.5"/><rect x="20" y="9" width="13" height="22" rx="2.5"/><circle cx="13.5" cy="27" r="1" fill="#fbf3df"/><circle cx="26.5" cy="27" r="1" fill="#fbf3df"/></svg></span><span><b>Telefonlarla Oyna</b><small>Çoklu telefonla aynı odada oyna</small></span></button>
+    <button class="mbtn" data-m="rooms" style="--c:#2f7d6d;--r:.4deg"><span class="ic"><svg viewBox="0 0 40 40" fill="none" stroke="#fbf3df" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="9" width="26" height="22" rx="3"/><path d="M13 16h14M13 21h14M13 26h9"/></svg></span><span><b>Oyun Odaları</b><small>Açık ve şifreli odalara katıl</small></span></button>
     <button class="mbtn" data-m="more" style="--c:#6b3d6e;--r:.5deg"><span class="ic"><svg viewBox="0 0 40 40" fill="#fbf3df"><circle cx="10" cy="20" r="3.4"/><circle cx="20" cy="20" r="3.4"/><circle cx="30" cy="20" r="3.4"/></svg></span><span><b>Daha Fazla</b><small>Kategoriler, kişi sayısı, kurallar</small></span></button>
     <button class="mbtn-thin" id="accMenuBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span id="accMenuLbl">Giriş yap</span></button>
   </nav>
@@ -203,6 +255,18 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
 .oda-dead{opacity:.55;text-decoration:line-through}
 .oda-wait{font-size:17px;color:var(--soft);font-style:italic;margin:8px 0 0;position:relative}
 .oda-ans{width:100%;font:inherit;font-size:20px;padding:8px 12px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink);min-height:46px;position:relative}
+.oda-vis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 10px;position:relative}
+.oda-vis button{min-height:44px;padding:6px 8px;border:2px solid var(--ink);border-radius:10px;background:var(--paper2);font-size:18px;box-shadow:2px 2px 0 var(--ink)}
+.oda-vis button[aria-pressed=true]{background:var(--mustard);font-weight:700}
+.room-list{display:grid;gap:12px;position:relative}
+.room-card{display:flex;align-items:center;gap:10px;padding:12px 14px;border:2px solid var(--ink);border-radius:12px;background:var(--noise),var(--paper);box-shadow:3px 3px 0 var(--ink);position:relative}
+.room-card-btn{flex:1;min-width:0;text-align:left;padding:0;min-height:44px;display:flex;flex-direction:column;gap:3px}
+.room-card-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.room-card-top b{font:25px/1.05 "Caveat Brush",cursive;font-weight:400;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-card-meta{font-size:16px;color:var(--soft);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.room-card-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+.room-cnt{font:24px/1 "Caveat Brush",cursive;color:var(--red)}
+.room-rep{font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:2px;min-height:28px;display:inline-flex;align-items:center}
 </style>
 <section class="scr kraft" id="more">
   <div class="gbar"><button class="round" data-m="home" aria-label="Ana menü">←</button><h2>Daha Fazla</h2></div>
@@ -221,13 +285,24 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
   <div class="gbar"><button class="round" id="odaNavBack" type="button" aria-label="Geri">←</button><h2>Telefonlarla Oyna</h2></div>
   <div class="mwrap">
     <div id="odaEntry" style="display:grid;gap:18px">
-      <div class="box paper"><h3>Adın</h3><input class="oda-in" id="odaName" placeholder="Adını yaz…" maxlength="18" autocomplete="off" aria-label="Oyuncu adın"></div>
-      <div class="box paper"><h3>Yeni oda kur</h3><p style="position:relative;margin-bottom:12px">5 karakterli oda kodu oluşur; arkadaşların kendi telefonlarından katılır.</p><div class="picks"><button id="odaCreateBtn" type="button">Oda kur</button></div></div>
+      <div class="box paper"><h3>Adın</h3><input class="oda-in" id="odaName" placeholder="Adını yaz…" maxlength="16" autocomplete="off" aria-label="Oyuncu adın"></div>
+      <div class="box paper"><h3>Yeni oda kur</h3>
+        <div class="oda-vis" id="odaVisPick" role="group" aria-label="Oda türü">
+          <button type="button" data-vis="ozel" aria-pressed="true">Özel</button>
+          <button type="button" data-vis="acik" aria-pressed="false">Açık</button>
+          <button type="button" data-vis="sifreli" aria-pressed="false">Şifreli 🔒</button>
+        </div>
+        <p id="odaVisHint" style="position:relative;margin-bottom:10px">Listede görünmez; yalnızca 5 karakterli oda koduyla katılınır.</p>
+        <div id="odaPassWrap" hidden style="margin-bottom:12px">
+          <input class="oda-in code" id="odaCreatePass" type="password" inputmode="numeric" maxlength="4" placeholder="4 HANELİ ŞİFRE" autocomplete="off" aria-label="4 haneli oda şifresi">
+        </div>
+        <div class="picks"><button id="odaCreateBtn" type="button">Oda kur</button></div>
+      </div>
       <div class="box paper"><h3>Odaya katıl</h3><input class="oda-in code" id="odaCodeIn" placeholder="KOD" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="5 karakterli oda kodu"><div class="picks" style="margin-top:12px"><button id="odaJoinBtn" type="button">Odaya katıl</button></div></div>
       <p id="odaStatus" style="text-align:center;color:var(--ink);font-size:18px;margin:0"></p>
     </div>
     <div id="odaLobby" style="display:grid;gap:18px" hidden>
-      <div class="box paper"><h3>Oda Kodu</h3><div class="oda-code" id="odaCodeBig">-----</div><p id="odaRoleNote" style="position:relative;margin-bottom:12px"></p><div class="picks"><button id="odaShareBtn" type="button">Kodu paylaş</button><button id="odaLeaveBtn" type="button">Odadan çık</button></div></div>
+      <div class="box paper"><h3>Oda Kodu</h3><div class="oda-code" id="odaCodeBig">-----</div><p id="odaRoleNote" style="position:relative;margin-bottom:12px"></p><div class="picks"><button id="odaShareBtn" type="button">Kodu paylaş</button><button id="odaLeaveBtn" type="button">Odadan çık</button></div><div style="margin-top:10px;position:relative"><a id="odaReportBtn" class="acc-link" href="#" hidden>Odayı bildir</a></div></div>
       <div class="box paper"><h3>Odadaki Oyuncular</h3><ul class="oda-list" id="odaPlayers"></ul></div>
       <div class="box paper" id="odaGamesBox" hidden><h3>Oyun Seç</h3><div class="oda-games" id="odaGamesList"></div></div>
     </div>
@@ -235,6 +310,15 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
       <div class="box paper"><p id="odaIntroCat" style="position:relative;margin-bottom:4px"></p><h3 id="odaIntroTitle"></h3><p id="odaIntroHow" style="position:relative;margin:10px 0 14px;color:var(--ink)"></p><p id="odaIntroNote" style="position:relative;margin-bottom:14px"></p><div class="picks"><button id="odaStartGameBtn" type="button" hidden style="--c:#d9a33a">Oyunu başlat</button><button id="odaBackLobbyBtn" type="button" hidden>Lobiye dön</button></div></div>
     </div>
     <div id="odaPlay" style="display:grid;gap:18px" hidden></div>
+  </div>
+</section>
+
+<section class="scr kraft" id="rooms">
+  <div class="gbar"><button class="round" data-m="home" aria-label="Ana menü">←</button><h2>Oyun Odaları</h2><button class="round" id="roomsRefreshBtn" type="button" aria-label="Yenile">↻</button></div>
+  <div class="mwrap">
+    <div class="box paper"><h3>Adın</h3><input class="oda-in" id="roomsName" placeholder="Katılmak için adını yaz…" maxlength="16" autocomplete="off" aria-label="Oyuncu adın"></div>
+    <p id="roomsStatus" style="text-align:center;color:var(--ink);font-size:18px;margin:0"></p>
+    <div id="roomsList" class="room-list"></div>
   </div>
 </section>
 
@@ -325,6 +409,18 @@ button:focus-visible,input:focus-visible{outline:3px dashed var(--ink);outline-o
     <div class="drow">
       <button id="odaConfirmNo" type="button">Hayır</button>
       <button id="odaConfirmYes" type="button" class="danger">Evet</button>
+    </div>
+  </div>
+</div>
+<div class="delov" id="odaPassModal" role="dialog" aria-modal="true" aria-labelledby="odaPassTitle">
+  <div class="delcard paper">
+    <h3 id="odaPassTitle">Şifreli oda</h3>
+    <p id="odaPassMsg">Bu odaya katılmak için 4 haneli şifreyi yaz:</p>
+    <input id="odaJoinPassIn" type="password" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" aria-label="4 haneli oda şifresi">
+    <p id="odaPassErr" style="color:var(--red);font-size:16px;margin:-4px 0 10px" hidden></p>
+    <div class="drow">
+      <button id="odaPassCancel" type="button">Vazgeç</button>
+      <button id="odaPassOk" type="button" class="danger">Katıl</button>
     </div>
   </div>
 </div>
@@ -648,7 +744,7 @@ const ads=(()=>{
   }
   return{finished:()=>call('gameFinished'),sync:()=>{read();render()}};
 })();
-function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(id==='more')ads.sync();if(id==='online'&&window.okOnline)window.okOnline.onOpen()}
+function show(id){document.querySelectorAll('.scr').forEach(x=>x.classList.toggle('on',x.id===id));const el=$('#'+id);el.classList.remove('fade');void el.offsetWidth;el.classList.add('fade');scrollTo(0,0);if(id==='more')ads.sync();if(id==='online'&&window.okOnline)window.okOnline.onOpen();if(id==='rooms'&&window.okOnline&&window.okOnline.onOpenRooms)window.okOnline.onOpenRooms();else if(id!=='rooms'&&window.okOnline&&window.okOnline.onCloseRooms)window.okOnline.onCloseRooms()}
 const favBtn=g=>`<button class="fav" data-fav="${g.id}" aria-pressed="${favs.has(g.id)}" aria-label="${g.t} favorilere ekle">${HEART}</button>`;
 function render(){
   const q=low(query.trim());
@@ -694,15 +790,16 @@ function applyHash(){
   if(h==='oyun')return;
   if(h===''){if(Date.now()-exitTry<2200){history.back();return}exitTry=Date.now();toast('Çıkmak için tekrar geri bas');location.hash='ana';return}
   if(h==='oda-ic'&&$('#online').classList.contains('on'))return;
-  show(h==='oyunlar'?'games':h==='daha'?'more':(h==='oda'||h==='oda-ic')?'online':'home');
+  show(h==='oyunlar'?'games':h==='daha'?'more':h==='odalar'?'rooms':(h==='oda'||h==='oda-ic')?'online':'home');
 }
 addEventListener('hashchange',applyHash);
 addEventListener('popstate',()=>{if(location.hash.slice(1)!=='oda-ic'&&window.okOnline&&typeof window.okOnline.isInRoom==='function'&&window.okOnline.isInRoom()){applyHash()}});
-const initNav=()=>setTimeout(()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.hash='ana'},30);document.readyState==='complete'?initNav():addEventListener('load',initNav);
+const initTarget=(()=>{const h=location.hash.slice(1);let hasOda=false;try{hasOda=!!new URLSearchParams(location.search).get('oda')}catch(e){}if(hasOda)return'oda';if(h==='oyunlar'||h==='daha'||h==='oda'||h==='odalar')return h;return'ana'})();
+const initNav=()=>setTimeout(()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}location.hash=initTarget},30);document.readyState==='complete'?initNav():addEventListener('load',initNav);
 $('#odaNavBack')?.addEventListener('click',()=>{if(window.okOnline&&typeof window.okOnline.isInRoom==='function'&&window.okOnline.isInRoom()){if(typeof window.okOnline.requestBackConfirm==='function')window.okOnline.requestBackConfirm();return}nav('ana')});
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;
-  if(m==='games')showGames();if(m==='home')nav('ana');if(m==='back')history.back();if(m==='more')nav('daha');if(m==='online')nav('oda');if(m==='random')randomPlay();
+  if(m==='games')showGames();if(m==='home')nav('ana');if(m==='back')history.back();if(m==='more')nav('daha');if(m==='online')nav('oda');if(m==='rooms')nav('odalar');if(m==='random')randomPlay();
   if(m==='friends'){afterSheet=()=>showGames(g=>maxP(g)>=3,'Arkadaşlarla');sheet(true)}
   if(m==='players')sheet(true)});
 $('#openPlayers2').addEventListener('click',()=>sheet(true));
