@@ -27,6 +27,12 @@
           ".write": "auth != null && ((!data.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid) || (!newData.exists() && root.child('rooms').child($code).child('meta').child('host').val() === auth.uid))",
           ".validate": "!newData.exists() || (newData.child('hash').isString() && newData.child('hash').val().length === 64)"
         },
+        "joinkeys": {
+          "$uid": {
+            ".read": false,
+            ".write": "auth != null && auth.uid === $uid && newData.isString() && newData.val() === root.child('rooms').child($code).child('lock').child('hash').val()"
+          }
+        },
         "kicked": {
           "$uid": {
             ".read": "auth != null && (auth.uid === $uid || root.child('rooms').child($code).child('meta').child('host').val() === auth.uid)",
@@ -36,7 +42,7 @@
         "players": {
           ".read": "auth != null",
           "$uid": {
-            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || (auth.uid === $uid && !root.child('rooms').child($code).child('kicked').child(auth.uid).exists() && (!newData.exists() || data.exists() || !root.child('rooms').child($code).child('lock').child('hash').exists() || newData.child('passHash').val() === root.child('rooms').child($code).child('lock').child('hash').val())))"
+            ".write": "auth != null && (root.child('rooms').child($code).child('meta').child('host').val() === auth.uid || (auth.uid === $uid && !root.child('rooms').child($code).child('kicked').child(auth.uid).exists() && (!newData.exists() || data.exists() || !root.child('rooms').child($code).child('lock').child('hash').exists() || root.child('rooms').child($code).child('joinkeys').child(auth.uid).val() === root.child('rooms').child($code).child('lock').child('hash').val())))"
           }
         },
         "secret": {

@@ -1225,7 +1225,14 @@
         online: true,
         waiting: joiningRunningGame ? true : Boolean(existing[uid]?.waiting && meta.phase === 'play'),
       };
-      if (passHash) payload.passHash = passHash;
+      // Password proof goes to an unreadable node (players/* is readable by everyone signed in).
+      if (passHash && !existing[uid]) {
+        try {
+          await set(ref(fb.db, `rooms/${code}/joinkeys/${uid}`), passHash);
+        } catch (keyErr) {
+          // Wrong password: the players/ write below is then refused by the rules and handled there (message + cool-down).
+        }
+      }
 
       try {
         await set(ref(fb.db, `rooms/${code}/players/${uid}`), payload);

@@ -51,9 +51,9 @@ Players can also play with each phone as its own controller: one phone hosts, th
   - Readable by signed-in users (including Anonymous Auth); writable only by the room host, validated in `database.rules.json`, and removed when the room closes or expires.
 - Data (`/rooms/{code}`):
   - `meta`: `{host, game, phase, round, visibility, createdAt, updatedAt, lastRanking, wins}`
-  - `lock`: `{hash}` — SHA-256 hex of `code + password` for Şifreli rooms. **`.read: false`** so no client can read the hash; host writes once on creation. Joining clients send the matching `passHash` in their `players/{uid}` write, which `database.rules.json` checks against `lock/hash`.
+  - `lock`: `{hash}` — SHA-256 hex of `code + password` for Şifreli rooms. **`.read: false`** so no client can read the hash; host writes once on creation. Joining clients first write the matching hash to `joinkeys/{uid}` (`.read: false`, write allowed only if it equals `lock/hash`); the `players/{uid}` create rule then requires `joinkeys/{auth.uid} === lock/hash`. The hash is never stored in the readable `players` node.
   - `kicked/{uid}`: written by host on kick; `database.rules.json` blocks kicked UIDs from rejoining `players/{uid}`.
-  - `players/{uid}`: `{name, color, joinedAt, online, waiting, passHash?}` — player names limited to 16 chars and passed through a Turkish/English bad-word filter; public rooms include a `"Bildir"` (`mailto:iletisim@sviapp.com`) report action.
+  - `players/{uid}`: `{name, color, joinedAt, online, waiting}` — player names limited to 16 chars and passed through a Turkish/English bad-word filter; public rooms include a `"Bildir"` (`mailto:iletisim@sviapp.com`) report action.
   - `secret/{uid}`: that player's role / word / number — readable only by that uid (and writable by the host).
   - `state`: public game state (timer end time, board, revealed results).
   - `input/{uid}`: each player's vote / answer / move for the current round (player writes own, host reads all).
