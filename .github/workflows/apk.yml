@@ -103,7 +103,7 @@ jobs:
         if: github.ref == 'refs/heads/main' && steps.sign_aab.outputs.signed == 'true' && steps.gauth.outcome == 'success'
         env:
           PLAY_TOKEN: ${{ steps.gauth.outputs.access_token }}
-          PLAY_TRACK: alpha
+          PLAY_TRACKS: "Aile testi,alpha,internal"
         run: |
           VERSION_CODE=$(grep -oP 'versionCode\s+\K[0-9]+' android/app/build.gradle | head -n 1)
           python3 tool/play_yukle.py "$RUNNER_TEMP/oyun-kutusu-play.aab" "$VERSION_CODE" play-store/surum-notu.txt
