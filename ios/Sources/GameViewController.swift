@@ -98,7 +98,8 @@ final class GameViewController: UIViewController {
       googleSignIn: function() { post('googleSignIn'); },
       googleSignOut: function() { post('googleSignOut'); },
       appleSignIn: function() { post('appleSignIn'); },
-      share: function(text) { post('share', { text: String(text || '') }); }
+      share: function(text) { post('share', { text: String(text || '') }); },
+      openUrl: function(url) { post('openUrl', { url: String(url || '') }); }
     };
     navigator.vibrate = function(pattern) {
       var ms = Array.isArray(pattern)
@@ -120,6 +121,8 @@ final class GameViewController: UIViewController {
       appleSignIn()
     case "share":
       shareText(body["text"] as? String ?? "")
+    case "openUrl":
+      openExternalUrl(body["url"] as? String ?? "")
     case "haptic":
       let ms = (body["ms"] as? NSNumber)?.doubleValue ?? 30
       let style: UIImpactFeedbackGenerator.FeedbackStyle = ms >= 100 ? .heavy : (ms >= 60 ? .medium : .light)
@@ -127,6 +130,15 @@ final class GameViewController: UIViewController {
       generator.impactOccurred()
     default:
       break
+    }
+  }
+
+  private func openExternalUrl(_ urlString: String) {
+    guard let url = URL(string: urlString),
+          let scheme = url.scheme?.lowercased(),
+          scheme == "https" || scheme == "http" else { return }
+    DispatchQueue.main.async {
+      UIApplication.shared.open(url)
     }
   }
 

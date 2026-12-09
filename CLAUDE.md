@@ -33,3 +33,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - Not: Toplu görevlerde Gemini PR'ları aynı main'den açınca çakışıyor; #28'de her PR'dan önce git pull istendi.
 - 2026-12-08: #28 toplu görev bitti. Oda kuralları deploy edildi. Çift anonim giriş yarışı bulundu ve #31'de düzeltildi. PR #30 (#29) birleşti; yığın PR'lar #33→#32→#31 sırayla birleştirildi, #31 main'e squash. APK run 47990988933 / artefakt 16136118239. Gerçek telefonlarla çevrimiçi oyun sahip tarafından denenecek.
 - 2026-12-08: Mağaza hazırlığı planlandı, issue #34–#38 ve toplu #39 açıldı (top-potada düzeni örnek alındı).
+- 2026-12-09: #39'un ilk yarısı: PR #40 (#34 hesap silme + gizlilik bağlantıları), PR #41 (#35 gerçek AdMob kimlikleri, debug'da test birimleri) ve site PR #1 (sviapp.com/oyun-kutusu/gizlilik.html, hesap-silme.html) birleşti. Gizlilik politikası 3 saatte oda temizliği vaat ediyor → #36'ya saatlik oda temizlik işi eklendi. Kalan: #36, #37, #38.

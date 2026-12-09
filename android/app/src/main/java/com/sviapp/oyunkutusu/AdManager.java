@@ -48,6 +48,10 @@ public class AdManager {
     /** Banner ads are optional and disabled by default. Set to true to enable. */
     public static final boolean ENABLE_BANNER = false;
 
+    private static final String TEST_BANNER_UNIT_ID = "ca-app-pub-3940256099942544/6300978111";
+    private static final String TEST_INTERSTITIAL_UNIT_ID = "ca-app-pub-3940256099942544/1033173712";
+    private static final String TEST_REWARDED_UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
+
     private static final String PREFS_NAME = "svi_ad_manager";
     private static final String KEY_AD_FREE_UNTIL = "ad_free_until";
     private static final String KEY_REWARD_COUNT = "reward_count";
@@ -106,9 +110,9 @@ public class AdManager {
             Listener listener) {
         this.activity = activity;
         this.bannerContainer = bannerContainer;
-        this.bannerUnitId = bannerUnitId;
-        this.interstitialUnitId = interstitialUnitId;
-        this.rewardedUnitId = rewardedUnitId;
+        this.bannerUnitId = BuildConfig.DEBUG ? TEST_BANNER_UNIT_ID : bannerUnitId;
+        this.interstitialUnitId = BuildConfig.DEBUG ? TEST_INTERSTITIAL_UNIT_ID : interstitialUnitId;
+        this.rewardedUnitId = BuildConfig.DEBUG ? TEST_REWARDED_UNIT_ID : rewardedUnitId;
         this.listener = listener;
         this.prefs = activity.getApplicationContext()
                 .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
