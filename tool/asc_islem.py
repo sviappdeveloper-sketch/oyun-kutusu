@@ -257,7 +257,7 @@ if VLOC:
 
 YENI_SORULAR = {
     "advertising": True,
-    "userGeneratedContent": False,
+    "userGeneratedContent": True,  # açık odalar (#49): oyuncu adı ve kısa cevaplar başkalarınca görülür
     "messagingAndChat": False,
     "parentalControls": False,
     "ageAssurance": False,
