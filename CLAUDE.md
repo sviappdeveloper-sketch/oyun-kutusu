@@ -17,7 +17,7 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 
 ## Bekleyen işler
 - Firebase: proje `oyun-kutusu-sviapp` (Spark), RTDB europe-west1 (kilitli kurallar), Android/iOS/Web uygulamaları kayıtlı (PR #14).
-- Mağaza hazırlığı → toplu görev #39: #34 hesap silme + gizlilik/silme sayfaları (sviapp.com), #35 gerçek AdMob + app-ads.txt, #36 yayın imzası + imzalı AAB + anahtarsız Play yükleme, #37 Play Console kapalı test, #38 iOS App Store Connect + TestFlight. Sürüm 1.0.0 (1). Hedef kitle 13+. Üretime yayın / App Store incelemesine gönderme için sahibe AYRICA sorulacak.
+- Mağaza: #39 bitti. Play uygulama kimliği 4972445430621028604, kapalı test 'Aile testi' (katılım: https://play.google.com/apps/testing/com.sviapp.oyunkutusu). ASC App ID 6844805678, TestFlight grubu 'Aile'. apk.yml PLAY_TRACK=alpha: 'Aile testi' alpha değilse düzeltilecek. Üretim için 12 test kullanıcısı × 14 gün gerekir. Üretime yayın / App Store incelemesine gönderme için sahibe AYRICA sorulacak.
 - Gemini görevleri (GitHub issue, etiket gemini-task): #1 Android sarmalayıcı + APK, #2 reklam modülü (#1'e bağlı), #3 iOS sarmalayıcı (#1'e bağlı), #4 giriş (birleşti, PR #15), #9 çevrimiçi oda altyapısı (birleşti, PR #27), #10, #11, #12 çevrimiçi oyunlar (birleşti, PR #31 içinde #32/#33 ile), #29 ana menü küçültme + avatar + güvenli alan (birleşti, PR #30).
 
 ## Son işlemler
@@ -34,3 +34,4 @@ Web sürümü Claude artifact olarak yapıldı (https://claude.ai/artifact/QivNp
 - 2026-12-08: #28 toplu görev bitti. Oda kuralları deploy edildi. Çift anonim giriş yarışı bulundu ve #31'de düzeltildi. PR #30 (#29) birleşti; yığın PR'lar #33→#32→#31 sırayla birleştirildi, #31 main'e squash. APK run 47990988933 / artefakt 16136118239. Gerçek telefonlarla çevrimiçi oyun sahip tarafından denenecek.
 - 2026-12-08: Mağaza hazırlığı planlandı, issue #34–#38 ve toplu #39 açıldı (top-potada düzeni örnek alındı).
 - 2026-12-09: #39'un ilk yarısı: PR #40 (#34 hesap silme + gizlilik bağlantıları), PR #41 (#35 gerçek AdMob kimlikleri, debug'da test birimleri) ve site PR #1 (sviapp.com/oyun-kutusu/gizlilik.html, hesap-silme.html) birleşti. Gizlilik politikası 3 saatte oda temizliği vaat ediyor → #36'ya saatlik oda temizlik işi eklendi. Kalan: #36, #37, #38.
+- 2026-12-09: #39 tamamlandı. PR #42 (#36 imzalı AAB, anahtarsız Play yükleme, saatlik oda temizliği), #43 (#38 iOS reklam, TestFlight iş akışları, ASC metadata), #44 (#37 Play mağaza metinleri/görselleri) birleşti. İlk iOS TestFlight derlemesi başarılı (run 48208264953). #36–#39 kapatıldı.
