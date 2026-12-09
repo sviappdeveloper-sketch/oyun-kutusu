@@ -1,1 +1,1 @@
-İlk sürüm: 41 aile ve parti oyunu, telefonlarla birlikte oyna.
+Yeni: Oyun Odaları. Açık ya da şifreli oda kur, açık odaları listeden bul ve katıl. Çevrimiçi turlarda süre, pas, hız puanı ve sonradan katılma eklendi. Logolu açılış ekranı ve hata düzeltmeleri.
