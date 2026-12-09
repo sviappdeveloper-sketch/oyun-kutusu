@@ -205,7 +205,21 @@
         import(`${FB_BASE}/firebase-database.js`),
       ]);
       const app = appMod.getApps().length ? appMod.getApps()[0] : appMod.initializeApp(cfg);
-      auth = authMod.getAuth(app);
+      // In app WebViews (oyunkutusu:// on iOS, file:// on Android) getAuth() loads the
+      // popup/redirect iframe from authDomain, which never resolves and blocks every
+      // auth call (rooms could not be created). Native sign-in uses signInWithCredential,
+      // so no popup resolver is needed there.
+      if (/^https?:$/.test(location.protocol)) {
+        auth = authMod.getAuth(app);
+      } else {
+        try {
+          auth = authMod.initializeAuth(app, {
+            persistence: [authMod.indexedDBLocalPersistence, authMod.browserLocalPersistence, authMod.inMemoryPersistence],
+          });
+        } catch (e) {
+          auth = authMod.getAuth(app);
+        }
+      }
       db = dbMod.getDatabase(app);
       fb = { app, auth, db, authMod, dbMod };
       offline = false;
