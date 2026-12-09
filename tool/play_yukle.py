@@ -15,6 +15,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 PAKET = "com.sviapp.oyunkutusu"
@@ -82,7 +83,7 @@ def kanala_ekle(aab, kod, notu, istenen):
 
     istek(
         "PUT",
-        f"{API}/edits/{edit}/tracks/{eslesen}",
+        f"{API}/edits/{edit}/tracks/{urllib.parse.quote(eslesen)}",
         {
             "track": eslesen,
             "releases": [
