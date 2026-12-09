@@ -168,10 +168,10 @@
       const latestOnline = sortedPlayers().filter(p => p.online !== false);
       if (!latestOnline.length || latestOnline[0].uid !== myUid) return;
       try {
-        const { ref, update } = fb.dbMod;
+        const { ref, update, serverTimestamp } = fb.dbMod;
         await update(ref(fb.db, `rooms/${roomCode}/meta`), {
           host: myUid,
-          updatedAt: Date.now(),
+          updatedAt: serverTimestamp(),
         });
         toast('Oda kurucusu sen oldun');
       } catch (e) {
@@ -223,14 +223,15 @@
       shuffle,
       async setState(nextState) {
         if (!isHostNow() || !fb || !roomCode) return;
-        const { ref, set, update } = fb.dbMod;
+        const { ref, set, update, serverTimestamp } = fb.dbMod;
         await set(ref(fb.db, `rooms/${roomCode}/state`), nextState);
-        await update(ref(fb.db, `rooms/${roomCode}/meta`), { updatedAt: Date.now() }).catch(() => {});
+        await update(ref(fb.db, `rooms/${roomCode}/meta`), { updatedAt: serverTimestamp() }).catch(() => {});
       },
       async patchState(partial) {
         if (!isHostNow() || !fb || !roomCode) return;
-        const { ref, update } = fb.dbMod;
+        const { ref, update, serverTimestamp } = fb.dbMod;
         await update(ref(fb.db, `rooms/${roomCode}/state`), partial);
+        await update(ref(fb.db, `rooms/${roomCode}/meta`), { updatedAt: serverTimestamp() }).catch(() => {});
       },
       async setSecrets(map) {
         if (!isHostNow() || !fb || !roomCode) return;
@@ -559,13 +560,14 @@
       if (!chosen) throw new Error('Boş oda kodu bulunamadı');
 
       const now = Date.now();
+      const svNow = fb.dbMod.serverTimestamp();
       await set(ref(fb.db, `rooms/${chosen}/meta`), {
         host: uid,
         game: '',
         phase: 'lobby',
         round: 0,
-        createdAt: now,
-        updatedAt: now,
+        createdAt: svNow,
+        updatedAt: svNow,
       });
       await set(ref(fb.db, `rooms/${chosen}/players/${uid}`), {
         name,
@@ -658,14 +660,14 @@
     const code = roomCode;
     const wasHost = !!(roomMeta && roomMeta.host === myUid);
     const others = sortedPlayers().filter(p => p.uid !== myUid && p.online !== false);
-    const { ref, remove, update } = fb.dbMod;
+    const { ref, remove, update, serverTimestamp } = fb.dbMod;
 
     try {
       detachRoomListeners();
       if (wasHost && others.length) {
         await update(ref(fb.db, `rooms/${code}/meta`), {
           host: others[0].uid,
-          updatedAt: Date.now(),
+          updatedAt: serverTimestamp(),
         });
       }
       await remove(ref(fb.db, `rooms/${code}/players/${myUid}`));
@@ -690,12 +692,12 @@
   async function selectGame(gameId) {
     if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid) return;
     try {
-      const { ref, set, update } = fb.dbMod;
+      const { ref, set, update, serverTimestamp } = fb.dbMod;
       await set(ref(fb.db, `rooms/${roomCode}/state`), null).catch(() => {});
       await update(ref(fb.db, `rooms/${roomCode}/meta`), {
         game: gameId,
         phase: 'intro',
-        updatedAt: Date.now(),
+        updatedAt: serverTimestamp(),
       });
     } catch (e) {
       toast('Oyun seçilemedi.');
@@ -726,11 +728,11 @@
       const ctx = buildCtx();
       await ctx.clearInputs();
       await h.start(ctx);
-      const { ref, update } = fb.dbMod;
+      const { ref, update, serverTimestamp } = fb.dbMod;
       await update(ref(fb.db, `rooms/${roomCode}/meta`), {
         phase: 'play',
         round: (roomMeta.round || 0) + 1,
-        updatedAt: Date.now(),
+        updatedAt: serverTimestamp(),
       });
     } catch (e) {
       toast('Oyun başlatılamadı.');
@@ -742,7 +744,7 @@
   async function returnToLobby() {
     if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid) return;
     try {
-      const { ref, set, update } = fb.dbMod;
+      const { ref, set, update, serverTimestamp } = fb.dbMod;
       const uids = Object.keys(roomPlayers || {});
       await Promise.all([
         set(ref(fb.db, `rooms/${roomCode}/state`), null).catch(() => {}),
@@ -752,7 +754,7 @@
       await update(ref(fb.db, `rooms/${roomCode}/meta`), {
         game: '',
         phase: 'lobby',
-        updatedAt: Date.now(),
+        updatedAt: serverTimestamp(),
       });
     } catch (e) {
       toast('Lobiye dönülemedi.');
