@@ -1,4 +1,4 @@
-"""3 saatten uzun süredir hareketsiz kalan çevrimiçi oyun odalarını RTDB'den siler.
+"""3 saatten uzun süredir hareketsiz kalan çevrimiçi oyun odalarını ve açık lobi kayıtlarını RTDB'den siler.
 
 GitHub Actions çağırır (.github/workflows/oda-temizlik.yml).
 Anahtar dosyası yok: Workload Identity üzerinden alınan kısa süreli
@@ -37,16 +37,15 @@ def rtdb_req(method, path):
 
 
 def main():
-    shallow = rtdb_req("GET", "/rooms.json?shallow=true")
-    if not isinstance(shallow, dict) or not shallow:
-        print("Toplam oda: 0, silinen: 0, kalan: 0")
-        return
-
     now_ms = int(time.time() * 1000)
-    total = len(shallow)
-    deleted = 0
 
-    for code in list(shallow.keys()):
+    shallow = rtdb_req("GET", "/rooms.json?shallow=true")
+    room_codes = set(shallow.keys()) if isinstance(shallow, dict) else set()
+    total = len(room_codes)
+    deleted = 0
+    lobbies_deleted = 0
+
+    for code in list(room_codes):
         safe = urllib.parse.quote(str(code), safe="")
         ts = rtdb_req("GET", f"/rooms/{safe}/meta/updatedAt.json")
         if not isinstance(ts, (int, float)):
@@ -54,9 +53,29 @@ def main():
 
         if not isinstance(ts, (int, float)) or (now_ms - int(ts)) > MAX_AGE_MS:
             rtdb_req("DELETE", f"/rooms/{safe}.json")
+            rtdb_req("DELETE", f"/lobbies/{safe}.json")
+            room_codes.discard(code)
             deleted += 1
+            lobbies_deleted += 1
 
-    print(f"Toplam oda: {total}, silinen: {deleted}, kalan: {total - deleted}")
+    # Also clean up orphaned or expired entries under /lobbies
+    lobbies_shallow = rtdb_req("GET", "/lobbies.json?shallow=true")
+    if isinstance(lobbies_shallow, dict):
+        for code in list(lobbies_shallow.keys()):
+            safe = urllib.parse.quote(str(code), safe="")
+            if code not in room_codes:
+                rtdb_req("DELETE", f"/lobbies/{safe}.json")
+                lobbies_deleted += 1
+                continue
+            lts = rtdb_req("GET", f"/lobbies/{safe}/updatedAt.json")
+            if not isinstance(lts, (int, float)) or (now_ms - int(lts)) > MAX_AGE_MS:
+                rtdb_req("DELETE", f"/lobbies/{safe}.json")
+                lobbies_deleted += 1
+
+    print(
+        f"Toplam oda: {total}, silinen: {deleted}, kalan: {total - deleted}, "
+        f"temizlenen lobi: {lobbies_deleted}"
+    )
 
 
 if __name__ == "__main__":

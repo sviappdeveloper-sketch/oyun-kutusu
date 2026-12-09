@@ -3,6 +3,11 @@
   const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const CODE_LEN = 5;
   const MAX_PLAYERS = 12;
+  const MAX_NAME_LEN = 16;
+  const MAX_LOBBIES = 30;
+  const PASS_MAX_TRIES = 5;
+  const PASS_COOLDOWN_MS = 30 * 1000;
+  const REPORT_EMAIL = 'iletisim@sviapp.com';
   const STALE_ROOM_MS = 3 * 60 * 60 * 1000;
   const HOST_TRANSFER_MS = 20 * 1000;
   const COLORS = ['#b5473b', '#3f6e8c', '#d9a33a', '#6b3d6e', '#2f7d6d', '#c4622a', '#b5475b', '#556b2f'];
@@ -12,6 +17,17 @@
     'ludo',
   ];
   const NAME_KEY = 'ok-online-name';
+  const BAD_WORDS = [
+    'amk', 'aq', 'amina', 'amcik', 'orospu', 'orspu', 'oc', 'piç', 'pic', 'siktir', 'sikik', 'sikim', 'sikeyim',
+    'yarrak', 'yarak', 'gotveren', 'götveren', 'ibne', 'puşt', 'pust', 'kahpe', 'kaltak', 'pezevenk', 'salak',
+    'gerizekali', 'aptal', 'mal', 'fuck', 'shit', 'bitch', 'asshole', 'cunt', 'dick', 'pussy', 'whore', 'slut',
+    'bastard', 'nigger', 'nigga', 'faggot', 'retard', 'porn', 'sex',
+  ];
+  const VIS_HINTS = {
+    ozel: 'Listede görünmez; yalnızca 5 karakterli oda koduyla katılınır.',
+    acik: 'Oyun Odaları listesinde görünür; herkes katılabilir.',
+    sifreli: 'Oyun Odaları listesinde 🔒 ile görünür; 4 haneli şifre gerekir.',
+  };
 
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,6 +54,10 @@
   let leaving = false;
   let seenSelfInRoom = false;
   let confirmOpen = false;
+  let selectedVis = 'ozel';
+  let lobbiesUnsub = null;
+  let lastLobbySyncSig = '';
+  const passTries = new Map(); // code -> { count, until }
   const gameHandlers = new Map();
 
   const rnd = n => Math.floor(Math.random() * n);
@@ -67,20 +87,274 @@
     return out;
   }
 
+  function cleanPin(raw) {
+    return String(raw || '').replace(/\D/g, '').slice(0, 4);
+  }
+
+  function normForFilter(s) {
+    return String(s || '')
+      .toLocaleLowerCase('tr-TR')
+      .replace(/[ç]/g, 'c')
+      .replace(/[ğ]/g, 'g')
+      .replace(/[ıİ]/g, 'i')
+      .replace(/[ö]/g, 'o')
+      .replace(/[ş]/g, 's')
+      .replace(/[ü]/g, 'u')
+      .replace(/0/g, 'o')
+      .replace(/1/g, 'i')
+      .replace(/3/g, 'e')
+      .replace(/4/g, 'a')
+      .replace(/5/g, 's')
+      .replace(/\$/g, 's');
+  }
+
+  function sanitizeName(raw) {
+    const trimmed = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LEN);
+    if (!trimmed) return '';
+    const norm = normForFilter(trimmed);
+    const words = norm.split(/[^a-z]+/).filter(Boolean);
+    const compact = norm.replace(/[^a-z]/g, '');
+    for (const bw of BAD_WORDS) {
+      const nbw = normForFilter(bw);
+      if (words.includes(nbw)) return 'Oyuncu';
+      if (nbw.length >= 4 && compact.includes(nbw)) return 'Oyuncu';
+    }
+    return trimmed;
+  }
+
+  function makeRoomTitle(hostName) {
+    const safe = sanitizeName(hostName) || 'Oyuncu';
+    return `${safe}'in odası`.slice(0, 40);
+  }
+
+  function makeReportHref(code) {
+    const c = cleanCode(code) || 'ODA';
+    const subj = encodeURIComponent(`Oyun Kutusu Oda Bildirimi (${c})`);
+    const body = encodeURIComponent(`Oda kodu: ${c}\nAçıklama: `);
+    return `mailto:${REPORT_EMAIL}?subject=${subj}&body=${body}`;
+  }
+
+  // SHA-256 hex (Web Crypto with pure-JS fallback for non-secure http contexts)
+  async function sha256Hex(text) {
+    const str = String(text || '');
+    try {
+      if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+        const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+    } catch (e) {}
+    return sha256Fallback(str);
+  }
+
+  function sha256Fallback(ascii) {
+    const rightRotate = (v, a) => (v >>> a) | (v << (32 - a));
+    const maxWord = Math.pow(2, 32);
+    const words = [];
+    const bytes = unescape(encodeURIComponent(ascii));
+    const bitLen = bytes.length * 8;
+    const hash = [];
+    const k = [];
+    let primeCounter = 0;
+    const isComposite = {};
+    for (let cand = 2; primeCounter < 64; cand++) {
+      if (!isComposite[cand]) {
+        for (let i = 0; i < 313; i += cand) isComposite[i] = cand;
+        hash[primeCounter] = (Math.pow(cand, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (Math.pow(cand, 1 / 3) * maxWord) | 0;
+      }
+    }
+    const padded = bytes + '\x80';
+    let padLen = padded.length;
+    while (padLen % 64 - 56) padLen++;
+    const full = padded + '\x00'.repeat(padLen - padded.length);
+    for (let i = 0; i < full.length; i++) {
+      words[i >> 2] |= full.charCodeAt(i) << ((3 - i) % 4) * 8;
+    }
+    words[words.length] = (bitLen / maxWord) | 0;
+    words[words.length] = bitLen;
+    for (let j = 0; j < words.length;) {
+      const w = words.slice(j, j += 16);
+      const oldHash = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15], w2 = w[i - 2];
+        const a = hash[0], e = hash[4];
+        const t1 = hash[7]
+          + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+          + ((e & hash[5]) ^ ((~e) & hash[6]))
+          + k[i]
+          + (w[i] = (i < 16) ? w[i] : (
+            w[i - 16]
+            + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+            + w[i - 7]
+            + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+          ) | 0);
+        const t2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+          + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash.unshift((t1 + t2) | 0);
+        hash[4] = (hash[4] + t1) | 0;
+        hash.pop();
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    let out = '';
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j >= 0; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        out += ((b < 16) ? '0' : '') + b.toString(16);
+      }
+    }
+    return out;
+  }
+
   function defaultName() {
     try {
       const saved = localStorage.getItem(NAME_KEY);
-      if (saved) return saved;
+      if (saved) return sanitizeName(saved) || '';
     } catch (e) {}
     const u = window.okAccount && window.okAccount.getUser ? window.okAccount.getUser() : null;
-    if (u && u.displayName) return u.displayName.slice(0, 18);
+    if (u && u.displayName) return sanitizeName(u.displayName);
     const list = window.okStore && window.okStore.getPlayers ? window.okStore.getPlayers() : [];
-    if (list.length) return String(list[0]).slice(0, 18);
+    if (list.length) return sanitizeName(String(list[0]));
     return '';
   }
 
   function saveName(name) {
-    try { localStorage.setItem(NAME_KEY, name); } catch (e) {}
+    const clean = sanitizeName(name);
+    if (!clean) return;
+    try { localStorage.setItem(NAME_KEY, clean); } catch (e) {}
+    if ($('#odaName') && $('#odaName').value !== clean) $('#odaName').value = clean;
+    if ($('#roomsName') && $('#roomsName').value !== clean) $('#roomsName').value = clean;
+  }
+
+  function setSelectedVis(vis) {
+    selectedVis = (vis === 'acik' || vis === 'sifreli') ? vis : 'ozel';
+    document.querySelectorAll('#odaVisPick [data-vis]').forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.dataset.vis === selectedVis ? 'true' : 'false');
+    });
+    const hint = $('#odaVisHint');
+    if (hint) hint.textContent = VIS_HINTS[selectedVis] || VIS_HINTS.ozel;
+    const pwWrap = $('#odaPassWrap');
+    if (pwWrap) {
+      pwWrap.hidden = selectedVis !== 'sifreli';
+      if (selectedVis === 'sifreli') {
+        const pwIn = $('#odaCreatePass');
+        if (pwIn) pwIn.focus();
+      }
+    }
+  }
+
+  function getCooldownLeftSec(code) {
+    const rec = passTries.get(code);
+    if (!rec || !rec.until) return 0;
+    const left = Math.ceil((rec.until - Date.now()) / 1000);
+    if (left <= 0) {
+      passTries.delete(code);
+      return 0;
+    }
+    return left;
+  }
+
+  function recordWrongPassword(code) {
+    const rec = passTries.get(code) || { count: 0, until: 0 };
+    rec.count += 1;
+    if (rec.count >= PASS_MAX_TRIES) {
+      rec.until = Date.now() + PASS_COOLDOWN_MS;
+      rec.count = 0;
+    }
+    passTries.set(code, rec);
+    return rec;
+  }
+
+  function promptPasswordModal(code, titleText, initialErr) {
+    const modal = $('#odaPassModal');
+    if (!modal) return Promise.resolve(null);
+    const msgEl = $('#odaPassMsg');
+    const inEl = $('#odaJoinPassIn');
+    const errEl = $('#odaPassErr');
+    const okBtn = $('#odaPassOk');
+    const noBtn = $('#odaPassCancel');
+    if (msgEl) msgEl.textContent = titleText ? `${titleText} için 4 haneli şifreyi yaz:` : 'Bu odaya katılmak için 4 haneli şifreyi yaz:';
+    if (inEl) {
+      inEl.value = '';
+      inEl.oninput = () => { inEl.value = cleanPin(inEl.value); };
+    }
+    if (errEl) {
+      errEl.textContent = initialErr || '';
+      errEl.hidden = !initialErr;
+    }
+    modal.classList.add('on');
+    setTimeout(() => inEl?.focus(), 40);
+
+    return new Promise(resolve => {
+      let settled = false;
+      const done = val => {
+        if (settled) return;
+        settled = true;
+        modal.classList.remove('on');
+        if (okBtn) okBtn.onclick = null;
+        if (noBtn) noBtn.onclick = null;
+        if (inEl) inEl.onkeydown = null;
+        modal.onclick = null;
+        resolve(val);
+      };
+      const submit = () => {
+        const left = getCooldownLeftSec(code);
+        if (left > 0) {
+          if (errEl) {
+            errEl.textContent = `Çok fazla yanlış deneme. ${left} sn sonra tekrar dene.`;
+            errEl.hidden = false;
+          }
+          return;
+        }
+        const pin = cleanPin(inEl?.value);
+        if (pin.length !== 4) {
+          if (errEl) {
+            errEl.textContent = '4 haneli sayısal şifre yaz.';
+            errEl.hidden = false;
+          }
+          inEl?.focus();
+          return;
+        }
+        done(pin);
+      };
+      if (okBtn) okBtn.onclick = submit;
+      if (noBtn) noBtn.onclick = () => done(null);
+      if (inEl) inEl.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); submit(); } };
+      modal.onclick = e => { if (e.target === modal) done(null); };
+    });
+  }
+
+  function syncLobbyIndex(force) {
+    if (!isHostNow() || !roomCode || !roomMeta || !fb) return;
+    const vis = roomMeta.visibility;
+    if (vis !== 'acik' && vis !== 'sifreli') return;
+    const hostPlayer = roomPlayers[roomMeta.host] || roomPlayers[myUid] || {};
+    const title = makeRoomTitle(hostPlayer.name || defaultName() || 'Oyuncu');
+    const gid = roomMeta.game || '';
+    const gObj = gid ? getOnlineGames().find(x => x.id === gid) : null;
+    const gameName = gObj ? gObj.t : 'Lobide';
+    const playerCount = Object.keys(roomPlayers || {}).length;
+    const inGame = roomMeta.phase === 'play';
+    const sig = `${roomCode}|${vis}|${title}|${gameName}|${playerCount}|${inGame}`;
+    if (!force && sig === lastLobbySyncSig) return;
+    lastLobbySyncSig = sig;
+    const { ref, set, serverTimestamp } = fb.dbMod;
+    set(ref(fb.db, `lobbies/${roomCode}`), {
+      title,
+      type: vis,
+      game: gameName,
+      players: playerCount,
+      max: MAX_PLAYERS,
+      inGame,
+      createdAt: typeof roomMeta.createdAt === 'number' ? roomMeta.createdAt : serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }).catch(() => {});
+  }
+
+  async function removeLobbyIndex(code) {
+    if (!fb || !code) return;
+    const { ref, remove } = fb.dbMod;
+    await remove(ref(fb.db, `lobbies/${code}`)).catch(() => {});
   }
 
   function serverNow() {
@@ -644,9 +918,17 @@
     introEl.hidden = true;
     lobbyEl.hidden = false;
     $('#odaCodeBig').textContent = roomCode;
-    $('#odaRoleNote').textContent = isHost
+    const vis = (roomMeta && roomMeta.visibility) || 'ozel';
+    const visTag = vis === 'acik' ? ' · Açık oda' : (vis === 'sifreli' ? ' · Şifreli oda 🔒' : '');
+    $('#odaRoleNote').textContent = (isHost
       ? 'Oda kurucusu sensin. Aşağıdan bir oyun seçebilirsin.'
-      : 'Kurucunun oyun seçmesini bekliyorsun.';
+      : 'Kurucunun oyun seçmesini bekliyorsun.') + visTag;
+    const repBtn = $('#odaReportBtn');
+    if (repBtn) {
+      const isPublic = vis === 'acik' || vis === 'sifreli';
+      repBtn.hidden = !isPublic;
+      if (isPublic) repBtn.href = makeReportHref(roomCode);
+    }
 
     const playersList = sortedPlayers();
     const winsMap = (roomMeta && roomMeta.wins && typeof roomMeta.wins === 'object') ? roomMeta.wins : {};
@@ -712,6 +994,7 @@
       syncInputListeners();
       renderLobby();
       checkHostTransfer();
+      syncLobbyIndex();
     }));
 
     unsubs.push(onValue(playersRef, snap => {
@@ -726,6 +1009,7 @@
       syncInputListeners();
       renderLobby();
       checkHostTransfer();
+      syncLobbyIndex();
     }));
 
     unsubs.push(onValue(stateRef, snap => {
@@ -748,27 +1032,39 @@
     mySecret = null;
     roomInputs = {};
     seenSelfInRoom = false;
+    lastLobbySyncSig = '';
     renderLobby();
     exitRoomHistory();
   }
 
   async function createRoom() {
     if (busy) return;
-    const name = ($('#odaName')?.value || '').trim().slice(0, 18);
-    if (!name) {
+    const rawName = ($('#odaName')?.value || '').trim();
+    if (!rawName) {
       toast('Önce adını yaz.');
       $('#odaName')?.focus();
       return;
+    }
+    const name = sanitizeName(rawName);
+    const vis = selectedVis;
+    let pin = '';
+    if (vis === 'sifreli') {
+      pin = cleanPin($('#odaCreatePass')?.value);
+      if (pin.length !== 4) {
+        toast('Şifreli oda için 4 haneli sayısal şifre yaz.');
+        $('#odaCreatePass')?.focus();
+        return;
+      }
     }
     saveName(name);
     setBusy(true);
     setStatus('Oda kuruluyor…');
     try {
       const uid = await ensureFirebaseUser();
-      const { ref, get, set } = fb.dbMod;
+      const { ref, get, set, serverTimestamp } = fb.dbMod;
 
       let chosen = null;
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 10; i++) {
         const candidate = randomCode();
         const snap = await get(ref(fb.db, `rooms/${candidate}/meta`));
         if (!snap.exists()) {
@@ -776,7 +1072,7 @@
           break;
         }
         const m = snap.val() || {};
-        if (m.updatedAt && serverNow() - m.updatedAt > STALE_ROOM_MS) {
+        if (vis === 'ozel' && m.updatedAt && serverNow() - m.updatedAt > STALE_ROOM_MS) {
           chosen = candidate;
           break;
         }
@@ -784,53 +1080,87 @@
       if (!chosen) throw new Error('Boş oda kodu bulunamadı');
 
       const now = serverNow();
-      const svNow = fb.dbMod.serverTimestamp();
+      const svNow = serverTimestamp();
       await set(ref(fb.db, `rooms/${chosen}/meta`), {
         host: uid,
         game: '',
         phase: 'lobby',
         round: 0,
+        visibility: vis,
         createdAt: svNow,
         updatedAt: svNow,
       });
+      if (vis === 'sifreli') {
+        const hash = await sha256Hex(chosen + pin);
+        try {
+          await set(ref(fb.db, `rooms/${chosen}/lock`), { hash });
+        } catch (lockErr) {
+          await set(ref(fb.db, `rooms/${chosen}/meta`), null).catch(() => {});
+          throw lockErr;
+        }
+        if ($('#odaCreatePass')) $('#odaCreatePass').value = '';
+      }
       await set(ref(fb.db, `rooms/${chosen}/players/${uid}`), {
         name,
         color: COLORS[0],
         joinedAt: now,
         online: true,
       });
+      if (vis === 'acik' || vis === 'sifreli') {
+        await set(ref(fb.db, `lobbies/${chosen}`), {
+          title: makeRoomTitle(name),
+          type: vis,
+          game: 'Lobide',
+          players: 1,
+          max: MAX_PLAYERS,
+          inGame: false,
+          createdAt: svNow,
+          updatedAt: svNow,
+        }).catch(() => {});
+      }
 
       roomCode = chosen;
+      lastLobbySyncSig = '';
       setStatus('');
       enterRoomHistory();
       subscribeRoom(chosen);
       renderLobby();
     } catch (e) {
       setStatus('');
-      toast('Oda kurulamadı. İnternet bağlantını kontrol et.');
+      const msg = String((e && e.message) || '');
+      if (msg.includes('PERMISSION_DENIED') || (e && e.code === 'PERMISSION_DENIED')) {
+        toast('Bu oda türü henüz sunucuda etkinleştirilmedi.');
+      } else {
+        toast('Oda kurulamadı. İnternet bağlantını kontrol et.');
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  async function joinRoom() {
-    if (busy) return;
-    const name = ($('#odaName')?.value || '').trim().slice(0, 18);
-    const code = cleanCode($('#odaCodeIn')?.value);
-    if ($('#odaCodeIn')) $('#odaCodeIn').value = code;
-    if (!name) {
+  async function joinRoomByCode(rawCode, opts = {}) {
+    if (busy) return false;
+    const nameInput = opts.fromList ? $('#roomsName') : $('#odaName');
+    const rawName = (nameInput?.value || $('#odaName')?.value || defaultName() || '').trim();
+    const code = cleanCode(rawCode != null ? rawCode : $('#odaCodeIn')?.value);
+    if (!opts.fromList && $('#odaCodeIn')) $('#odaCodeIn').value = code;
+    if (!rawName) {
       toast('Önce adını yaz.');
-      $('#odaName')?.focus();
-      return;
+      nameInput?.focus();
+      return false;
     }
     if (code.length !== CODE_LEN) {
       toast('5 karakterli oda kodunu yaz.');
       $('#odaCodeIn')?.focus();
-      return;
+      return false;
     }
+    const name = sanitizeName(rawName);
     saveName(name);
+
+    const statusEl = opts.fromList ? $('#roomsStatus') : $('#odaStatus');
+    const setLocalStatus = m => { if (statusEl) statusEl.textContent = m || ''; };
     setBusy(true);
-    setStatus('Odaya bağlanılıyor…');
+    setLocalStatus('Odaya bağlanılıyor…');
     try {
       const uid = await ensureFirebaseUser();
       const { ref, get, set } = fb.dbMod;
@@ -838,45 +1168,120 @@
       const metaSnap = await get(ref(fb.db, `rooms/${code}/meta`));
       if (!metaSnap.exists()) {
         toast('Bu kodla oda bulunamadı.');
-        setStatus('');
-        return;
+        setLocalStatus('');
+        return false;
       }
       const meta = metaSnap.val() || {};
       if (meta.updatedAt && serverNow() - meta.updatedAt > STALE_ROOM_MS) {
         toast('Bu odanın süresi dolmuş.');
-        setStatus('');
-        return;
+        setLocalStatus('');
+        return false;
       }
+
+      try {
+        const kickedSnap = await get(ref(fb.db, `rooms/${code}/kicked/${uid}`));
+        if (kickedSnap.exists() && kickedSnap.val()) {
+          toast('Bu odadan çıkarıldın, tekrar katılamazsın.');
+          setLocalStatus('');
+          return false;
+        }
+      } catch (e) {}
 
       const playersSnap = await get(ref(fb.db, `rooms/${code}/players`));
       const existing = playersSnap.exists() ? (playersSnap.val() || {}) : {};
       if (!existing[uid] && Object.keys(existing).length >= MAX_PLAYERS) {
-        toast('Oda dolu (en fazla 12 kişi).');
-        setStatus('');
-        return;
+        toast('Oda dolu');
+        setLocalStatus('');
+        return false;
+      }
+
+      const needPass = meta.visibility === 'sifreli' && !existing[uid] && meta.host !== uid;
+      let passHash = '';
+      if (needPass) {
+        const left = getCooldownLeftSec(code);
+        if (left > 0) {
+          toast(`Çok fazla yanlış deneme. ${left} sn sonra tekrar dene.`);
+          setLocalStatus('');
+          return false;
+        }
+        let pin = opts.pass ? cleanPin(opts.pass) : '';
+        if (pin.length !== 4) {
+          setBusy(false);
+          setLocalStatus('');
+          pin = await promptPasswordModal(code, opts.title || '', opts.passErr || '');
+          if (!pin) return false;
+          setBusy(true);
+          setLocalStatus('Şifre doğrulanıyor…');
+        }
+        passHash = await sha256Hex(code + pin);
       }
 
       const color = existing[uid]?.color || pickColor(existing);
       const joiningRunningGame = meta.phase === 'play' && !existing[uid];
-      await set(ref(fb.db, `rooms/${code}/players/${uid}`), {
+      const payload = {
         name,
         color,
         joinedAt: existing[uid]?.joinedAt || serverNow(),
         online: true,
         waiting: joiningRunningGame ? true : Boolean(existing[uid]?.waiting && meta.phase === 'play'),
-      });
+      };
+      // Password proof goes to an unreadable node (players/* is readable by everyone signed in).
+      if (passHash && !existing[uid]) {
+        try {
+          await set(ref(fb.db, `rooms/${code}/joinkeys/${uid}`), passHash);
+        } catch (keyErr) {
+          // Wrong password: the players/ write below is then refused by the rules and handled there (message + cool-down).
+        }
+      }
 
+      try {
+        await set(ref(fb.db, `rooms/${code}/players/${uid}`), payload);
+      } catch (writeErr) {
+        const isPerm = (writeErr && writeErr.code === 'PERMISSION_DENIED') || String((writeErr && writeErr.message) || '').includes('PERMISSION_DENIED');
+        if (isPerm) {
+          let wasKicked = false;
+          try {
+            const ks = await get(ref(fb.db, `rooms/${code}/kicked/${uid}`));
+            wasKicked = ks.exists() && !!ks.val();
+          } catch (_) {}
+          if (wasKicked) {
+            toast('Bu odadan çıkarıldın, tekrar katılamazsın.');
+            setLocalStatus('');
+            return false;
+          }
+          if (needPass) {
+            const rec = recordWrongPassword(code);
+            const left = getCooldownLeftSec(code);
+            toast(left > 0 ? `Şifre yanlış. ${left} sn bekle.` : 'Şifre yanlış');
+            setLocalStatus('');
+            return false;
+          }
+        }
+        throw writeErr;
+      }
+
+      passTries.delete(code);
       roomCode = code;
-      setStatus('');
+      setLocalStatus('');
+      if (location.hash !== '#oda' && location.hash !== '#oda-ic') {
+        document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.id === 'online'));
+        closeRoomsScreen();
+      }
       enterRoomHistory();
       subscribeRoom(code);
       renderLobby();
+      return true;
     } catch (e) {
-      setStatus('');
+      setLocalStatus('');
       toast('Odaya katılınamadı. İnternet bağlantını kontrol et.');
+      return false;
     } finally {
       setBusy(false);
     }
+  }
+
+  async function joinRoom() {
+    return joinRoomByCode($('#odaCodeIn')?.value, { fromList: false });
   }
 
   async function leaveRoom() {
@@ -897,6 +1302,8 @@
           host: others[0].uid,
           updatedAt: serverTimestamp(),
         });
+      } else if (wasHost || !others.length) {
+        await removeLobbyIndex(code);
       }
       await remove(ref(fb.db, `rooms/${code}/players/${myUid}`));
     } catch (e) {
@@ -910,10 +1317,84 @@
   async function kickPlayer(targetUid) {
     if (!roomCode || !fb || !roomMeta || roomMeta.host !== myUid || targetUid === myUid) return;
     try {
-      const { ref, remove } = fb.dbMod;
+      const { ref, remove, set } = fb.dbMod;
+      await set(ref(fb.db, `rooms/${roomCode}/kicked/${targetUid}`), true).catch(() => {});
       await remove(ref(fb.db, `rooms/${roomCode}/players/${targetUid}`));
     } catch (e) {
       toast('Oyuncu çıkarılamadı.');
+    }
+  }
+
+  function renderRoomsList(entries) {
+    const listEl = $('#roomsList');
+    const stEl = $('#roomsStatus');
+    if (!listEl) return;
+    if (stEl) stEl.textContent = '';
+    const now = serverNow();
+    const visible = (entries || [])
+      .filter(it => it && it.code && (it.type === 'acik' || it.type === 'sifreli'))
+      .filter(it => !it.updatedAt || (now - it.updatedAt) <= STALE_ROOM_MS)
+      .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0))
+      .slice(0, MAX_LOBBIES);
+
+    if (!visible.length) {
+      listEl.innerHTML = `<div class="box paper" style="text-align:center"><p style="margin:6px 0 14px;color:var(--ink)">Şu an açık oda yok — sen kur!</p><div class="picks" style="justify-content:center"><button type="button" data-rooms-act="create-open" style="--c:#d9a33a">Oda kur</button></div></div>`;
+      return;
+    }
+
+    listEl.innerHTML = visible.map(it => {
+      const count = Number(it.players) || 0;
+      const maxP = Number(it.max) || MAX_PLAYERS;
+      const isFull = count >= maxP;
+      const lockIcon = it.type === 'sifreli' ? ' <span aria-label="Şifreli">🔒</span>' : '';
+      const gameBadge = it.inGame ? '<span class="oda-badge">Oyunda</span>' : '';
+      const fullBadge = isFull ? '<span class="oda-badge" style="background:var(--red);color:var(--paper)">Dolu</span>' : '';
+      return `<div class="room-card">
+        <button type="button" class="room-card-btn" data-rooms-join="${esc(it.code)}" data-rooms-title="${esc(it.title || 'Oda')}" data-rooms-full="${isFull ? '1' : '0'}">
+          <span class="room-card-top"><b>${esc(it.title || 'Oda')}</b>${lockIcon}${gameBadge}${fullBadge}</span>
+          <span class="room-card-meta"><span>${esc(it.game || 'Lobide')}</span></span>
+        </button>
+        <div class="room-card-right">
+          <span class="room-cnt">${count}/${maxP}</span>
+          <a class="room-rep" href="${esc(makeReportHref(it.code))}">Bildir</a>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function closeRoomsScreen() {
+    if (lobbiesUnsub) {
+      try { lobbiesUnsub(); } catch (e) {}
+      lobbiesUnsub = null;
+    }
+  }
+
+  async function openRoomsScreen() {
+    const rn = $('#roomsName');
+    if (rn && !rn.value) rn.value = ($('#odaName')?.value || defaultName() || '');
+    closeRoomsScreen();
+    const stEl = $('#roomsStatus');
+    const listEl = $('#roomsList');
+    if (stEl) stEl.textContent = 'Odalar yükleniyor…';
+    if (listEl) listEl.innerHTML = '';
+    try {
+      await ensureFirebaseUser();
+      const { ref, onValue, query, orderByChild, limitToLast } = fb.dbMod;
+      const baseRef = ref(fb.db, 'lobbies');
+      const qRef = (typeof query === 'function' && typeof orderByChild === 'function' && typeof limitToLast === 'function')
+        ? query(baseRef, orderByChild('updatedAt'), limitToLast(MAX_LOBBIES))
+        : baseRef;
+      lobbiesUnsub = onValue(qRef, snap => {
+        const val = snap.exists() ? (snap.val() || {}) : {};
+        const items = Object.entries(val).map(([code, data]) => ({ code, ...(data || {}) }));
+        renderRoomsList(items);
+      }, () => {
+        if (stEl) stEl.textContent = 'Açık odalar şu an yüklenemedi.';
+        renderRoomsList([]);
+      });
+    } catch (e) {
+      if (stEl) stEl.textContent = 'İnternet bağlantını kontrol et.';
+      renderRoomsList([]);
     }
   }
 
@@ -1018,6 +1499,36 @@
     if (codeIn) {
       codeIn.addEventListener('input', () => { codeIn.value = cleanCode(codeIn.value); });
     }
+    const createPassIn = $('#odaCreatePass');
+    if (createPassIn) {
+      createPassIn.addEventListener('input', () => { createPassIn.value = cleanPin(createPassIn.value); });
+    }
+    $('#odaVisPick')?.addEventListener('click', e => {
+      const b = e.target.closest('[data-vis]');
+      if (b) setSelectedVis(b.dataset.vis);
+    });
+    const roomsNameIn = $('#roomsName');
+    if (roomsNameIn && !roomsNameIn.value) roomsNameIn.value = defaultName();
+    $('#roomsRefreshBtn')?.addEventListener('click', () => openRoomsScreen());
+    $('#roomsList')?.addEventListener('click', e => {
+      const createBtn = e.target.closest('[data-rooms-act="create-open"]');
+      if (createBtn) {
+        setSelectedVis('acik');
+        location.hash = 'oda';
+        return;
+      }
+      const joinBtn = e.target.closest('[data-rooms-join]');
+      if (joinBtn) {
+        if (joinBtn.dataset.roomsFull === '1') {
+          toast('Oda dolu');
+          return;
+        }
+        joinRoomByCode(joinBtn.dataset.roomsJoin, {
+          fromList: true,
+          title: joinBtn.dataset.roomsTitle || '',
+        });
+      }
+    });
 
     $('#odaCreateBtn')?.addEventListener('click', createRoom);
     $('#odaJoinBtn')?.addEventListener('click', joinRoom);
@@ -1606,6 +2117,10 @@
     leave: leaveRoom,
     requestBackConfirm,
     confirmDialog: showConfirmModal,
+    onOpenRooms: openRoomsScreen,
+    onCloseRooms: closeRoomsScreen,
+    sanitizeName,
+    sha256Hex,
   };
 
   if (document.readyState === 'loading') {
