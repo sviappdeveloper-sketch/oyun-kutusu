@@ -52,7 +52,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         UILaunchScreen:
           UIColorName: LaunchBG
-          UIImageName: LaunchCard
+          UIImageName: LaunchLogo
         GIDClientID: $(OK_GOOGLE_CLIENT_ID)
         GADApplicationIdentifier: ca-app-pub-5425620592844224~7124317012
         OKAdInterstitialUnitID: ca-app-pub-5425620592844224/7136372415
