@@ -32,6 +32,16 @@ android {
                 keyPassword System.getenv('OK_KEY_PASSWORD')
             }
         }
+        release {
+            def ksPath = System.getenv('PLAY_KEYSTORE_PATH')
+            def ksPass = System.getenv('PLAY_KEYSTORE_PASS')
+            if (ksPath && ksPass) {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias 'upload'
+                keyPassword ksPass
+            }
+        }
     }
 
     buildTypes {
@@ -42,6 +52,9 @@ android {
         }
         release {
             minifyEnabled false
+            if (System.getenv('PLAY_KEYSTORE_PATH') && System.getenv('PLAY_KEYSTORE_PASS')) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
