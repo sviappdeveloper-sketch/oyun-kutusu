@@ -18,6 +18,14 @@ final class GameViewController: UIViewController {
 
   private var webView: WKWebView!
   private var appleRawNonce: String?
+  private var adManager: AdManager?
+  private var activeObserver: NSObjectProtocol?
+
+  deinit {
+    if let obs = activeObserver {
+      NotificationCenter.default.removeObserver(obs)
+    }
+  }
 
   override var preferredStatusBarStyle: UIStatusBarStyle { .darkContent }
   override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
@@ -73,6 +81,30 @@ final class GameViewController: UIViewController {
     if let entryURL = URL(string: "\(Self.scheme)://app/index.html") {
       webView.load(URLRequest(url: entryURL))
     }
+
+    let interID = (Bundle.main.object(forInfoDictionaryKey: "OKAdInterstitialUnitID") as? String) ?? ""
+    let rewardID = (Bundle.main.object(forInfoDictionaryKey: "OKAdRewardedUnitID") as? String) ?? ""
+    adManager = AdManager(
+      presentingController: self,
+      interstitialUnitID: interID,
+      rewardedUnitID: rewardID
+    ) { [weak self] json in
+      self?.notifyAds(json)
+    }
+  }
+
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    if activeObserver == nil {
+      activeObserver = NotificationCenter.default.addObserver(
+        forName: UIApplication.didBecomeActiveNotification,
+        object: nil,
+        queue: .main
+      ) { [weak self] _ in
+        self?.adManager?.onBecomeActive()
+      }
+    }
+    adManager?.start()
   }
 
   @objc private func handleEdgeSwipe(_ recognizer: UIScreenEdgePanGestureRecognizer) {
@@ -93,8 +125,13 @@ final class GameViewController: UIViewController {
         window.webkit.messageHandlers.oyunKutusu.postMessage(msg);
       }
     };
+    window.__okAdStatus = '{"adFreeUntil":0,"rewardCount":0}';
     window.OyunKutusuNative = {
       platform: function() { return 'ios'; },
+      showBanner: function(show) { post('showBanner', { show: !!show }); },
+      gameFinished: function() { post('gameFinished'); },
+      watchRewarded: function() { post('watchRewarded'); },
+      adStatus: function() { return window.__okAdStatus || '{"adFreeUntil":0,"rewardCount":0}'; },
       googleSignIn: function() { post('googleSignIn'); },
       googleSignOut: function() { post('googleSignOut'); },
       appleSignIn: function() { post('appleSignIn'); },
@@ -113,6 +150,12 @@ final class GameViewController: UIViewController {
 
   fileprivate func handleMessage(_ body: [String: Any]) {
     switch body["cmd"] as? String ?? "" {
+    case "showBanner":
+      adManager?.showBanner(body["show"] as? Bool ?? false)
+    case "gameFinished":
+      adManager?.gameFinished()
+    case "watchRewarded":
+      adManager?.watchRewarded()
     case "googleSignIn":
       googleSignIn()
     case "googleSignOut":
@@ -151,6 +194,14 @@ final class GameViewController: UIViewController {
         pop.permittedArrowDirections = []
       }
       self.present(vc, animated: true)
+    }
+  }
+
+  private func notifyAds(_ json: String) {
+    let quoted = Self.quote(json)
+    let js = "window.__okAdStatus=\(quoted);window.okNative&&window.okNative(\"ads\",\(quoted))"
+    DispatchQueue.main.async {
+      self.webView?.evaluateJavaScript(js, completionHandler: nil)
     }
   }
 
@@ -297,6 +348,12 @@ extension GameViewController: WKNavigationDelegate {
       decisionHandler(.cancel)
     } else {
       decisionHandler(.allow)
+    }
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    if let status = adManager?.getStatusJson() {
+      notifyAds(status)
     }
   }
 
