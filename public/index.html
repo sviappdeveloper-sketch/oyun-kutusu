@@ -729,8 +729,12 @@ function card(inner,o={}){
   fit();const c=$('#sc');let x0=null,y0=0,dx=0,dy=0;
   c.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;y0=e.clientY;dx=dy=0;try{c.setPointerCapture(e.pointerId)}catch(_){}c.style.transition='none';c.classList.remove('enter')});
   c.addEventListener('pointermove',e=>{if(x0===null)return;dx=e.clientX-x0;dy=e.clientY-y0;if(!swipeFn)dx*=.25;c.style.transform=`translate(${dx}px,${dy*.15}px) rotate(${dx/16}deg)`;c.dataset.dir=swipeFn?(dx>50?'r':dx<-50?'l':''):''});
-  const end=()=>{if(x0===null)return;x0=null;c.style.transition='';if(swipeFn&&Math.abs(dx)>90){fly(dx>0?1:-1,swipeFn)}else{c.style.transform='';c.dataset.dir='';if(Math.abs(dx)<6&&Math.abs(dy)<6&&o.tap)o.tap()}};
+  const end=()=>{if(x0===null)return;x0=null;c.style.transition='';if(swipeFn&&Math.abs(dx)>65){fly(dx>0?1:-1,swipeFn)}else{c.style.transform='';c.dataset.dir='';if(Math.abs(dx)<6&&Math.abs(dy)<6&&o.tap)o.tap()}};
   c.addEventListener('pointerup',end);c.addEventListener('pointercancel',end);
+  /* iOS: a mostly-horizontal drag must not start scrolling (scroll fires pointercancel and the card snaps back) */
+  let tx=0,ty=0,lk=null;
+  c.addEventListener('touchstart',e=>{const t=e.touches[0];tx=t.clientX;ty=t.clientY;lk=null},{passive:true});
+  c.addEventListener('touchmove',e=>{const t=e.touches[0],ax=Math.abs(t.clientX-tx),ay=Math.abs(t.clientY-ty);if(lk===null&&(ax>3||ay>3))lk=ax>=ay*.8?'h':'v';if(lk==='h'&&e.cancelable)e.preventDefault()},{passive:false});
 }
 function fit(){const c=$('#cin');if(!c)return;const w=c.firstElementChild;if(!w)return;let k=1;w.style.zoom=1;let n=0;while((c.scrollHeight>c.clientHeight+1||c.scrollWidth>c.clientWidth+1)&&k>.45&&n<20){k-=.05;w.style.zoom=k;n++}}
 addEventListener('resize',()=>fit());try{document.fonts&&document.fonts.ready.then(()=>fit())}catch(e){}
