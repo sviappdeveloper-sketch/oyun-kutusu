@@ -1,0 +1,43 @@
+{
+  "_aciklama": "tool/asc_islem.py bu dosyayı okuyup App Store Connect'e yazar. İncelemeye gönderim yalnızca sahip onayıyla yapılır.",
+  "locale": "tr",
+  "name": "Oyun Kutusu: Aile Oyunları",
+  "subtitle": "41 aile ve parti oyunu",
+  "promotionalText": "Tek telefonla 41 aile ve parti oyunu. Elden ele oyna ya da telefonlarla aynı odaya bağlan!",
+  "keywords": "parti oyunu,aile oyunu,sahtekar,kızma birader,tabu,pandomim,bilgi yarışması,islami,ben kimim,casus",
+  "description": "Oyun Kutusu, aile ve dostlarla oynamak için hazırlanmış 41 oyunluk bir parti kutusudur. Tek telefonla elden ele oynayın ya da herkes kendi telefonundan aynı odaya bağlansın.\n\nGizli rol oyunları: Sahtekar, Casus, Taklitçi, Kurt ve Çoban, Zaman Sahtekarı, Uydurma Hikâye ve daha fazlası. Roller her oyuncunun kendi telefonunda gizli kalır.\n\nParti ve aile oyunları: Ben Hiç, Kim Daha Olası, Hangisini Seçerdin, Sıcak Patates, Söyle ya da Görev, Aile Soruları, Sohbet Kartları, Bilmece.\n\nOyun gecesi klasikleri: Kızma Birader, Pandomim, Alnındaki Ne?, Anlat Bakalım, Kelime Büyücüsü, Çiz Bakalım, Hafıza Kartları, Refleks Düellosu.\n\nİslami oyunlar: İslami Bilgi Yarışması, Hangi Peygamber?, Esmâ-ül Hüsnâ kartları.\n\nTelefonlarla oyna: Bir kişi oda kurar, diğerleri kodla katılır. Oylamalar, cevaplar ve puan tablosu herkesin ekranında.\n\nHer oyunun detaylı anlatımı var. İçerikler aileye uygundur. Hesap açmadan misafir olarak oynayabilir, isterseniz Google, Apple ya da e-posta ile giriş yapıp favorilerinizi saklayabilirsiniz.\n\nSvi App Developer · sviapp.com",
+  "supportUrl": "https://sviapp.com",
+  "marketingUrl": "https://sviapp.com",
+  "privacyPolicyUrl": "https://sviapp.com/oyun-kutusu/gizlilik.html",
+  "copyright": "2026 Svi App Developer",
+  "primaryCategory": "GAMES",
+  "primarySubcategoryOne": "GAMES_BOARD",
+  "primarySubcategoryTwo": "GAMES_FAMILY",
+  "contentRights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
+  "review": {
+    "contactFirstName": "Seyfullah",
+    "contactLastName": "Sivi",
+    "contactEmail": "iletisim@sviapp.com",
+    "contactPhone": "",
+    "demoAccountRequired": false,
+    "notes": "Oyun Kutusu is a family-friendly Turkish party game box with 41 pass-and-play and multi-phone games. No sign-in is required: all 41 games and online rooms work immediately as a guest (Firebase Anonymous Auth for room codes). Optional account sign-in (Sign in with Apple, Google, or e-mail) is available via the profile icon on the main menu to sync favourites and saved player names. In-app account deletion: tap the profile icon on the main menu -> scroll to the bottom -> tap 'Hesabımı sil' -> confirm in the dialog; this deletes the user's Realtime Database node (/users/{uid}) and Firebase Auth account and returns to guest mode. The app has no in-app purchases and no banner ads. It shows AdMob interstitial ads (at most once every 3 finished games and 3 minutes) and optional rewarded ads (watch 3 rewarded ads for 30 minutes ad-free), with UMP consent where required and the App Tracking Transparency prompt shown ~1 second after launch when the app becomes active. Firebase Crashlytics is NOT used."
+  },
+  "screenshots": {
+    "APP_IPHONE_67": [
+      "app-store/ekran-goruntuleri/1.png",
+      "app-store/ekran-goruntuleri/2.png",
+      "app-store/ekran-goruntuleri/3.png",
+      "app-store/ekran-goruntuleri/4.png",
+      "app-store/ekran-goruntuleri/5.png",
+      "app-store/ekran-goruntuleri/6.png"
+    ],
+    "APP_IPHONE_65": [
+      "app-store/ekran-goruntuleri-65/1.png",
+      "app-store/ekran-goruntuleri-65/2.png",
+      "app-store/ekran-goruntuleri-65/3.png",
+      "app-store/ekran-goruntuleri-65/4.png",
+      "app-store/ekran-goruntuleri-65/5.png",
+      "app-store/ekran-goruntuleri-65/6.png"
+    ]
+  }
+}

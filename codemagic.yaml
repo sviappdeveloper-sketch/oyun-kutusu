@@ -37,3 +37,71 @@ workflows:
             build
     artifacts:
       - build/ios/Build/Products/Debug-iphonesimulator/OyunKutusu.app
+
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      groups:
+        - asc
+      vars:
+        ASC_KEY_ID: 9PJ9V3965R
+        ASC_ISSUER_ID: 195bfec6-edd0-4a8e-8cd8-6a1d5d51bb6e
+        APPLE_TEAM_ID: GS55JS3WKJ
+        P12_PASS: oyunkutusu-ci-gecici
+      xcode: latest
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Prepare signing certificate, profile and Sign in with Apple capability
+        script: |
+          set -e
+          export RUNNER_TEMP=$HOME/imza GITHUB_ENV=$HOME/imza/env
+          mkdir -p $RUNNER_TEMP
+          pip3 install --quiet pyjwt cryptography || pip3 install --quiet --break-system-packages pyjwt cryptography
+          python3 tool/ios_signing.py
+          keychain initialize
+          keychain add-certificates --certificate $RUNNER_TEMP/dagitim.p12 --certificate-password "$P12_PASS"
+          UUID=$(grep '^PROFILE_UUID=' $GITHUB_ENV | cut -d= -f2-)
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp $RUNNER_TEMP/profil.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          xcode-project use-profiles --project ios/OyunKutusu.xcodeproj
+      - name: Set build number
+        script: |
+          N=${BUILD_NUMBER:-1}
+          echo "Build number: $N"
+          sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $N/" ios/Config.xcconfig
+      - name: Build signed IPA
+        script: |
+          xcode-project build-ipa --project ios/OyunKutusu.xcodeproj --scheme OyunKutusu --config Release \
+            --export-options-plist=$HOME/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        api_key: $ASC_KEY_P8
+        key_id: 9PJ9V3965R
+        issuer_id: 195bfec6-edd0-4a8e-8cd8-6a1d5d51bb6e
+        submit_to_testflight: false
+        beta_groups:
+          - Aile
+
+  asc-hazirla:
+    name: "App Store: sayfayı hazırla (incelemeye göndermez)"
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      groups:
+        - asc
+      vars:
+        ASC_KEY_ID: 9PJ9V3965R
+        ASC_ISSUER_ID: 195bfec6-edd0-4a8e-8cd8-6a1d5d51bb6e
+        GONDER: hayir
+    scripts:
+      - name: Upload metadata, screenshots and attach build
+        script: |
+          pip3 install --quiet pyjwt cryptography || pip3 install --quiet --break-system-packages pyjwt cryptography
+          python3 tool/asc_islem.py

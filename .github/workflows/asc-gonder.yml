@@ -1,0 +1,34 @@
+name: App Store - Metadata Hazırla / Gönder (Manuel)
+
+on:
+  workflow_dispatch:
+    inputs:
+      gonder:
+        description: "Apple incelemesine gönder (yalnızca sahip onayıyla evet yapın)"
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: asc-gonder
+  cancel-in-progress: false
+
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID || '9PJ9V3965R' }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID || '195bfec6-edd0-4a8e-8cd8-6a1d5d51bb6e' }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      GONDER: ${{ inputs.gonder && 'evet' || 'hayir' }}
+      BEKLE_DK: "20"
+    steps:
+      - uses: actions/checkout@v4
+      - name: App Store Connect metadata ve görselleri güncelle
+        run: |
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 tool/asc_islem.py
