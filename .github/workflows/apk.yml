@@ -1,4 +1,4 @@
-name: Android Debug APK
+name: Android APK + Play AAB
 
 on:
   push:
@@ -6,8 +6,14 @@ on:
     paths:
       - 'android/**'
       - 'public/**'
+      - 'tool/play_yukle.py'
+      - 'play-store/surum-notu.txt'
       - '.github/workflows/apk.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   build:
@@ -34,17 +40,39 @@ jobs:
             echo "OK_KEYSTORE_PATH=$RUNNER_TEMP/ci-debug.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Build debug APK
+      - name: Build debug APK and release AAB
         working-directory: android
         env:
           OK_KEYSTORE_PASSWORD: ${{ secrets.OK_KEYSTORE_PASSWORD }}
           OK_KEY_ALIAS: ${{ secrets.OK_KEY_ALIAS }}
           OK_KEY_PASSWORD: ${{ secrets.OK_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug bundleRelease
 
-      - name: Clean up temporary keystore
+      - name: Sign release AAB with Play upload key
+        id: sign_aab
+        env:
+          PLAY_KEYSTORE_B64: ${{ secrets.PLAY_KEYSTORE_B64 }}
+          PLAY_KEYSTORE_PASS: ${{ secrets.PLAY_KEYSTORE_PASS }}
+        run: |
+          if [ -n "$PLAY_KEYSTORE_B64" ] && [ -n "$PLAY_KEYSTORE_PASS" ]; then
+            printf '%s' "$PLAY_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/oyun-kutusu-play.aab"
+            jarsigner -sigalg SHA256withRSA -digestalg SHA-256 \
+              -keystore "$RUNNER_TEMP/upload.jks" \
+              -storepass "$PLAY_KEYSTORE_PASS" \
+              -keypass "$PLAY_KEYSTORE_PASS" \
+              "$RUNNER_TEMP/oyun-kutusu-play.aab" upload
+            jarsigner -verify "$RUNNER_TEMP/oyun-kutusu-play.aab" | grep -q "jar verified"
+            rm -f "$RUNNER_TEMP/upload.jks"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Play upload key secrets not configured; skipping AAB signing."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clean up temporary keystores
         if: always()
-        run: rm -f "$RUNNER_TEMP/ci-debug.jks"
+        run: rm -f "$RUNNER_TEMP/ci-debug.jks" "$RUNNER_TEMP/upload.jks"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
@@ -52,3 +80,30 @@ jobs:
           name: oyun-kutusu-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload signed Play AAB artifact
+        if: steps.sign_aab.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: oyun-kutusu-play-aab
+          path: ${{ runner.temp }}/oyun-kutusu-play.aab
+          if-no-files-found: error
+
+      - name: Authenticate to Google Cloud (Workload Identity)
+        id: gauth
+        if: github.ref == 'refs/heads/main' && steps.sign_aab.outputs.signed == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/811334626269/locations/global/workloadIdentityPools/github/providers/github
+          service_account: play-yukleme@oyun-kutusu-sviapp.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+
+      - name: Upload signed AAB to Play closed testing track
+        if: github.ref == 'refs/heads/main' && steps.sign_aab.outputs.signed == 'true' && steps.gauth.outcome == 'success'
+        env:
+          PLAY_TOKEN: ${{ steps.gauth.outputs.access_token }}
+          PLAY_TRACK: alpha
+        run: |
+          VERSION_CODE=$(grep -oP 'versionCode\s+\K[0-9]+' android/app/build.gradle | head -n 1)
+          python3 tool/play_yukle.py "$RUNNER_TEMP/oyun-kutusu-play.aab" "$VERSION_CODE" play-store/surum-notu.txt
